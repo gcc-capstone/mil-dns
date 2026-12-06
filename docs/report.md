@@ -130,7 +130,7 @@ Auvik [3] is a network monitoring platform that focuses on the live state of the
 ### Product 4 - CoreDNS
 CoreDNS [4] is a lightweight Go-based DNS server. The software is modularized into plugins, so users can choose different plugins based on individual use cases, which keeps CPU usage low. CoreDNS is open source and containerized, so it can be easily deployed with minimal setup time. Our product will strive to be similar to CoreDNS, but with a few added features such as an administrative dashboard and network monitoring. The architecture of our product is especially similar to CoreDNS because our software will be written in Go and deployable in a Docker container.
 
-## Results from User Testing of UI Version 1.0
+## Results from User Testing of UI Version 1.0 
 
 ### Testing Procedure
 We asked eight testers to add a device, and six testers to find their device on the topology map, as these are some of the most common tasks users will perform. Two testers were asked to import or export device information to or from an Excel spreadsheet. The two questions we asked each of our testers were: 1) How easy was it to accomplish this task on a scale of 1=difficult to 5=easy? and 2) Is there anything you would change to make it easier?
