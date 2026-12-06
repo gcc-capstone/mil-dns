@@ -76,7 +76,7 @@ At the same time, Steam enables a "Remember me" checkbox by default and dedicate
 
 *Figure 1: Steam login screen illustrating the account-name and password form, default "Remember me" checkbox, and mobile QR-code panel (insert screenshot).*
 
-### Spotify
+### Product 6 - Spotify (Sidebar Styling)
 
 The Spotify desktop and web application [6] pairs a separate left navigation scrollbar with a clean, dark-themed list view that aligns primary titles and secondary metadata into consistent columns (Figure 2). As the cursor moves over the table, Spotify highlights the entire horizontal row in a lighter surface shade, giving immediate visual feedback about which item is currently focused and helping the eye track information cleanly across wide screens. We will adopt this persistent left navigation layout, dark-mode contrast hierarchy, and full-row hover highlighting in the sidebar in order to make site navigation intuitive for our users.
 
