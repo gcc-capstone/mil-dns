@@ -31,8 +31,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/devices", s.handleAddDevice)
 
 	// Ticket Info
+	mux.HandleFunc("GET /api/tickets", s.handleGetTickets)
+	mux.HandleFunc("GET /api/tickets/{id}", s.handleGetTicketByID)
 
 	// Add a new ticket
+	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 
 	return mux
 }
@@ -111,4 +114,83 @@ func (s *Server) handleAddDevice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleGetTickets(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.store.GetTickets())
+}
+
+func (s *Server) handleGetTicketByID(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid ticket ID")
+		return
+	}
+
+	ticket, err := s.store.GetTicket(id)
+	if errors.Is(err, database.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "Ticket not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, ticket)
+}
+
+func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
+	var req models.CreateTicketRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// Required fields
+	if !req.TicketType.IsValid() {
+		writeError(w, http.StatusBadRequest, "ticket_type must be one of: problem, new_device, miscellaneous")
+		return
+	}
+	if !req.Priority.IsValid() {
+		writeError(w, http.StatusBadRequest, "priority must be one of: urgent, preferred, routine")
+		return
+	}
+	if strings.TrimSpace(req.Title) == "" {
+		writeError(w, http.StatusBadRequest, "title is required")
+		return
+	}
+	if strings.TrimSpace(req.Description) == "" {
+		writeError(w, http.StatusBadRequest, "description is required")
+		return
+	}
+
+	created, err := s.store.CreateTicket(req)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusBadRequest, "related device_id does not exist")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "failed to create ticket")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, created)
+}
+
+// Helper functions
+
+func decodeJSON(r *http.Request, dst any) error {
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return errors.New("invalid JSON payload: " + err.Error())
+	}
+	return nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
 }
