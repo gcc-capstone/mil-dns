@@ -37,7 +37,7 @@ func (s *Server) Routes() http.Handler {
 	// Add a new ticket
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 
-	return mux
+	return withCORS(WithLogging(mux))
 }
 
 func (s *Server) handleGetDevices(w http.ResponseWriter, r *http.Request) {
