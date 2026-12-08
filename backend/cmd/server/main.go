@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"fdns-backend/internal/api"
-	"fdns-backend/internal/database"
+	"backend/internal/api"
+	"backend/internal/database"
 )
 
 func main() {
@@ -20,8 +20,8 @@ func main() {
 		port = "8080"
 	}
 
-	memStore := database.NewMemoryStore()
-	apiServer := api.NewServer(memStore)
+	db := database.NewDatabase()
+	apiServer := api.NewServer(db)
 
 	srv := &http.Server{
 		Addr:         ":" + port,

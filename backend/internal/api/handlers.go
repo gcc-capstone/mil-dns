@@ -8,16 +8,16 @@ import (
 	"strconv"
 	"strings"
 
-	"fdns-backend/internal/models"
-	"fdns-backend/internal/database"
+	"backend/internal/models"
+	"backend/internal/database"
 )
 
 type Server struct {
-	store database.Store
+	database database.Database
 }
 
-func NewServer(s database.Store) *Server {
-	return &Server{store: s}
+func NewServer(db database.Database) *Server {
+	return &Server{database: db}
 }
 
 func (s *Server) Routes() http.Handler {
