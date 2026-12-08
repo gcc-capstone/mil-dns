@@ -26,9 +26,9 @@ func (s *Server) Routes() http.Handler {
 	// Device Info
 	mux.HandleFunc("GET /api/devices", s.handleGetDevices)
 	mux.HandleFunc("GET /api/devices/{id}", s.handleGetDeviceByID)
-	mux.HandleFunc("POST /api/devices", s.handleAddDevice)
 
 	// Add a new device
+	mux.HandleFunc("POST /api/devices", s.handleAddDevice)
 
 	// Ticket Info
 
