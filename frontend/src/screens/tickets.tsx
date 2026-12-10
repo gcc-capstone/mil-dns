@@ -1,10 +1,23 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useMemo, useState, type SubmitEvent } from "react";
 
 type TicketTypeOption = "problem" | "new_device" | "miscellaneous";
 type PriorityOption = "urgent" | "preferred" | "routine";
 
+interface AdminOption {
+  id: number;
+  name: string | null;
+  grade: string | null;
+}
+
+interface DeviceOption {
+  id: number;
+  device_name: string | null;
+  ipaddr_v4?: string;
+  domain_name?: string;
+  status?: string | null;
+}
+
 interface TicketFormState {
-  user_id: string;
   device_id: string;
   assigned_admin: string;
   title: string;
@@ -16,8 +29,11 @@ interface TicketFormState {
   time_resolved: string;
 }
 
+interface TicketsProps {
+  currentUserId?: number | null;
+}
+
 const initialFormState: TicketFormState = {
-  user_id: "",
   device_id: "",
   assigned_admin: "",
   title: "",
@@ -31,10 +47,77 @@ const initialFormState: TicketFormState = {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
 
-export function Tickets() {
+export function Tickets({ currentUserId = null }: TicketsProps) {
   const [form, setForm] = useState<TicketFormState>(initialFormState);
+  const [admins, setAdmins] = useState<AdminOption[]>([]);
+  const [devices, setDevices] = useState<DeviceOption[]>([]);
+  const [deviceSearch, setDeviceSearch] = useState<string>("");
+  const [lookupError, setLookupError] = useState<string>("");
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // TODO: Replace with real logged-in user ID from your auth context/session
+  const loggedInUserId = currentUserId;
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadOptions() {
+      const errors: string[] = [];
+
+      try {
+        const devicesRes = await fetch(`${API_BASE_URL}/api/devices`);
+        if (!devicesRes.ok) {
+          throw new Error(`Devices request failed (${devicesRes.status})`);
+        }
+        const devicesData = await devicesRes.json();
+        if (active && Array.isArray(devicesData)) {
+          setDevices(devicesData);
+        }
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : "Failed to load devices");
+      }
+
+      try {
+        // Endpoint not yet in handlers.go; will populate once added on the backend
+        const adminsRes = await fetch(`${API_BASE_URL}/api/admins`);
+        if (!adminsRes.ok) {
+          throw new Error(`Admins request failed (${adminsRes.status})`);
+        }
+        const adminsData = await adminsRes.json();
+        if (active && Array.isArray(adminsData)) {
+          setAdmins(adminsData);
+        }
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : "Failed to load admins");
+      }
+
+      if (active && errors.length > 0) {
+        setLookupError(errors.join(" | "));
+      }
+    }
+
+    loadOptions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredDevices = useMemo(() => {
+    const query = deviceSearch.trim().toLowerCase();
+    if (!query) {
+      return devices;
+    }
+
+    return devices.filter((device) => {
+      const name = (device.device_name ?? "").toLowerCase();
+      const domain = (device.domain_name ?? "").toLowerCase();
+      const ip = (device.ipaddr_v4 ?? "").toLowerCase();
+      const idMatch = String(device.id).includes(query);
+      return name.includes(query) || domain.includes(query) || ip.includes(query) || idMatch;
+    });
+  }, [devices, deviceSearch]);
 
   function handleChange<K extends keyof TicketFormState>(
     field: K,
@@ -45,17 +128,23 @@ export function Tickets() {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsSubmitting(true);
     setStatusMessage("");
 
-    // Matches models.CreateTicketRequest (unknown fields are rejected by DisallowUnknownFields)
+    if (!loggedInUserId) {
+      setStatusMessage("Error: No logged-in user found. Connect auth to supply user_id.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    // Aligns with models.CreateTicketRequest (unknown fields are rejected by DisallowUnknownFields)
     const payload = {
+      user_id: loggedInUserId,
+      device_id: form.device_id ? Number(form.device_id) : null,
+      title: form.title.trim(),
       ticket_type: form.ticket_type,
       priority: form.priority,
-      title: form.title.trim(),
       description: form.description.trim(),
-      device_id: form.device_id.trim() ? Number(form.device_id) : null,
-      user_id: form.user_id.trim() ? Number(form.user_id) : null,
       deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
     };
 
@@ -72,7 +161,10 @@ export function Tickets() {
 
       if (!response.ok) {
         const errorMessage =
-          data && typeof data === "object" && "error" in data && typeof data.error === "string"
+          data &&
+          typeof data === "object" &&
+          "error" in data &&
+          typeof data.error === "string"
             ? data.error
             : `Request failed with status ${response.status}`;
         throw new Error(errorMessage);
@@ -84,6 +176,7 @@ export function Tickets() {
           : "Ticket created."
       );
       setForm(initialFormState);
+      setDeviceSearch("");
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to submit ticket.";
@@ -97,35 +190,57 @@ export function Tickets() {
     <div>
       <h1>Create Ticket</h1>
 
+      <p>
+        Logged-in User ID:{" "}
+        {loggedInUserId !== null ? loggedInUserId : "Not signed in (connect auth)"}
+      </p>
+
+      {lookupError && <p>Lookup notice: {lookupError}</p>}
+
       <form onSubmit={handleSubmit}>
         <div>
-          <label htmlFor="user_id">User ID: </label>
+          <label htmlFor="device_search">Search Devices: </label>
           <input
-            id="user_id"
-            type="number"
-            value={form.user_id}
-            onChange={(e) => handleChange("user_id", e.target.value)}
+            id="device_search"
+            type="search"
+            placeholder="Filter by name, domain, IP, or ID..."
+            value={deviceSearch}
+            onChange={(e) => setDeviceSearch(e.target.value)}
           />
         </div>
 
         <div>
-          <label htmlFor="device_id">Device ID: </label>
-          <input
+          <label htmlFor="device_id">Device: </label>
+          <select
             id="device_id"
-            type="number"
             value={form.device_id}
             onChange={(e) => handleChange("device_id", e.target.value)}
-          />
+          >
+            <option value="">-- None --</option>
+            {filteredDevices.map((device) => (
+              <option key={device.id} value={String(device.id)}>
+                {device.device_name ?? `Device #${device.id}`}
+                {device.domain_name ? ` (${device.domain_name})` : ""}
+                {device.ipaddr_v4 ? ` - ${device.ipaddr_v4}` : ""}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
           <label htmlFor="assigned_admin">Assigned Admin ID (not sent on create): </label>
-          <input
+          <select
             id="assigned_admin"
-            type="number"
             value={form.assigned_admin}
             onChange={(e) => handleChange("assigned_admin", e.target.value)}
-          />
+          >
+            {admins.map((admin) => (
+              <option key={admin.id} value={String(admin.id)}>
+                {admin.grade ? `${admin.grade} ` : ""}
+                {admin.name ?? `Admin #${admin.id}`}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
