@@ -49,6 +49,28 @@ changes.
    The dev server proxies `/api` to `http://localhost:8080`; set
    `API_PROXY_TARGET` if the backend is elsewhere.
 
+4. **DNS server** — answers DNS queries on port 1053 (UDP and TCP):
+
+   ```bash
+   cd backend
+   go run ./cmd/dns
+   ```
+
+   | Variable | Default |
+   |---|---|
+   | `DNS_PORT` | `1053` (the standard port, 53, needs root) |
+
+   The records are currently hardcoded in
+   [backend/internal/dnsserver/resolver.go](backend/internal/dnsserver/resolver.go)
+   and mirror the devices in `database/seed.sql`; the server does not read
+   the database yet. Query it with `dig`:
+
+   ```bash
+   dig @127.0.0.1 -p 1053 +short drone1.frontline.local   # 192.168.1.10
+   ```
+
+   Run its tests with `go test ./internal/dnsserver`.
+
 ## API
 
 | Route | Description |
