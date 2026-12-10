@@ -71,3 +71,84 @@ select {
     color: #ffb3b3;
     font-weight: bold;
 }
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.topbar {
+  height: 60px;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.topbar-logo {
+  height: 48px;
+  width: auto;
+}
+
+.topbar-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.role-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.role-label {
+  font-size: 0.9rem;
+}
+
+.role-switcher button {
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+.role-switcher button.active {
+  font-weight: bold;
+}
+
+.app {
+  flex: 1;
+  padding: 1.5rem;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar-nav button {
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+.topbar-nav button.active {
+  font-weight: bold;
+}

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { getDevices, type DeviceRecord } from "./api";
+import { TopBar } from "./screens/topBar";
 import { Dashboard } from "./screens/dashboard";
 import { AddDevice } from "./screens/addDevice";
 import { ImportExport } from "./screens/importExport";
 import { Tickets } from "./screens/tickets";
 import "./index.css";
 
-type Page = "records" | "add" | "importExport" | "tickets";
+export type Page = "records" | "add" | "importExport" | "tickets";
+export type UserRole = "Soldier" | "S6";
 
 export function App() {
   const [page, setPage] = useState<Page>("records");
@@ -14,6 +16,7 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
+  const [role, setRole] = useState<UserRole>("Soldier");
 
   useEffect(() => {
     let cancelled = false;
@@ -41,46 +44,49 @@ export function App() {
     setReloadCount((count) => count + 1);
   }
 
+  function handleNavigate(nextPage: Page) {
+    if (page === "tickets" && nextPage === "records") {
+      // A new ticket can change its device's status
+      reloadRecords();
+    }
+    setPage(nextPage);
+  }
+
   return (
-    <main className="app">
-      {page === "records" && (
-        <Dashboard
-          records={records}
-          loading={loading}
-          error={error}
-          onAddClick={() => setPage("add")}
-          onImportExportClick={() => setPage("importExport")}
-          onTicketsClick={() => setPage("tickets")}
-        />
-      )}
+    <div className="app-shell">
+      <TopBar
+        currentPage={page}
+        onNavigate={handleNavigate}
+        role={role}
+        onRoleChange={setRole}
+      />
 
-      {page === "add" && (
-        <AddDevice
-          onBack={() => setPage("records")}
-          onDeviceAdded={reloadRecords}
-        />
-      )}
+      <main className="app">
+        {page === "records" && (
+          <Dashboard
+            records={records}
+            loading={loading}
+            error={error}
+            onAddClick={() => handleNavigate("add")}
+            onImportExportClick={() => handleNavigate("importExport")}
+            onTicketsClick={() => handleNavigate("tickets")}
+          />
+        )}
 
-      {page === "importExport" && (
-        <ImportExport onBack={() => setPage("records")} />
-      )}
+        {page === "add" && (
+          <AddDevice
+            onBack={() => handleNavigate("records")}
+            onDeviceAdded={reloadRecords}
+          />
+        )}
 
-      {page === "tickets" && (
-        <>
-          <Tickets />
-          <button
-            type="button"
-            onClick={() => {
-              // A new ticket can change its device's status
-              reloadRecords();
-              setPage("records");
-            }}
-          >
-            Back
-          </button>
-        </>
-      )}
-    </main>
+        {page === "importExport" && (
+          <ImportExport onBack={() => handleNavigate("records")} />
+        )}
+
+        {page === "tickets" && <Tickets />}
+      </main>
+    </div>
   );
 }
 
