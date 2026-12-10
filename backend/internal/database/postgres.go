@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,8 +19,17 @@ type PostgresStore struct {
 
 // Connect initializes a PostgreSQL connection pool and verifies connectivity with a ping.
 func Connect(ctx context.Context, connString string) (*pgxpool.Pool, error) {
-	// TODO: Initialize pgxpool.New and ping the database
-	return nil, nil
+	pool, err := pgxpool.New(ctx, connString)
+	if err != nil {
+		return nil, fmt.Errorf("initialize PostgreSQL pool: %w", err)
+	}
+
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping PostgreSQL: %w", err)
+	}
+
+	return pool, nil
 }
 
 // NewPostgresStore wraps an active pgxpool.Pool in a PostgresStore.
@@ -80,16 +91,44 @@ func (s *PostgresStore) CreateDevice(ctx context.Context, req models.CreateDevic
 
 // ---------- Ticket Methods ----------
 
-// ListTickets retrieves all submitted tickets ordered by newest creation timestamp first.
-func (s *PostgresStore) ListTickets(ctx context.Context) ([]models.Ticket, error) {
-	// TODO: Query ticket table ordered by time_created DESC
-	return nil, nil
+const selectTicket = `
+	SELECT id, user_id, device_id, assigned_admin, COALESCE(title, ''),
+	       COALESCE(ticket_type::text, ''), COALESCE(priority::text, ''),
+	       COALESCE(description, ''), deadline, time_created, resolution_note, time_resolved
+	FROM ticket`
+
+// GetTickets returns tickets ordered by creation time, newest first.
+func (s *PostgresStore) GetTickets(ctx context.Context) ([]models.Ticket, error) {
+	rows, err := s.pool.Query(ctx, selectTicket+` ORDER BY time_created DESC NULLS LAST, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Ticket, error) {
+		return scanTicket(row)
+	})
 }
 
-// GetTicket fetches a single ticket by ID, returning ErrNotFound if no matching row exists.
-func (s *PostgresStore) GetTicket(ctx context.Context, id int) (models.Ticket, error) {
-	// TODO: Query single ticket by ID and map pgx.ErrNoRows to ErrNotFound
-	return models.Ticket{}, nil
+// GetTicketByID returns ErrNotFound when no ticket has the given ID.
+func (s *PostgresStore) GetTicketByID(ctx context.Context, id int) (models.Ticket, error) {
+	ticket, err := scanTicket(s.pool.QueryRow(ctx, selectTicket+` WHERE id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Ticket{}, ErrNotFound
+	}
+	return ticket, err
+}
+
+func scanTicket(row pgx.Row) (models.Ticket, error) {
+	var ticket models.Ticket
+	var created *time.Time
+	err := row.Scan(
+		&ticket.ID, &ticket.UserID, &ticket.DeviceID, &ticket.AssignedAdmin, &ticket.Title,
+		&ticket.TicketType, &ticket.Priority, &ticket.Description, &ticket.Deadline,
+		&created, &ticket.ResolutionNote, &ticket.TimeResolved,
+	)
+	if created != nil {
+		ticket.TimeCreated = *created
+	}
+	return ticket, err
 }
 
 // CreateTicket inserts a new ticket and updates any linked 'online' device to 'online - active ticket' in a transaction.
