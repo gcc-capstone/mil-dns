@@ -1,33 +1,45 @@
 import { useState } from "react";
-import type { DummyDNSRecord } from "../App";
+import { DEVICE_TYPES, createDevice, type DeviceType } from "../api";
 
 type AddDeviceProps = {
   onBack: () => void;
-  onAddDevice: (record: DummyDNSRecord) => void;
+  onDeviceAdded: () => void;
 };
 
-export function AddDevice({ onBack, onAddDevice }: AddDeviceProps) {
+export function AddDevice({ onBack, onDeviceAdded }: AddDeviceProps) {
   const [deviceName, setDeviceName] = useState("");
   const [domainName, setDomainName] = useState("");
   const [ipv4Address, setIpv4Address] = useState("");
-  const [network, setNetwork] = useState("Unclassified");
-  const [deviceType, setDeviceType] = useState("");
+  const [deviceType, setDeviceType] = useState<DeviceType>(DEVICE_TYPES[0]);
   const [assignedEngineers, setAssignedEngineers] = useState("");
   const [location, setLocation] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmission(e: React.SubmitEvent) {
+  async function handleSubmission(e: React.SubmitEvent) {
     e.preventDefault();
+    setError("");
+    setSubmitting(true);
 
-    onAddDevice({
-      deviceName,
-      domainName,
-      ipv4Address,
-      network,
-      deviceType,
-      assignedEngineers,
-      location,
-    });
+    try {
+      await createDevice({
+        device_name: deviceName.trim(),
+        domain_name: domainName.trim(),
+        ipaddr_v4: ipv4Address.trim(),
+        device_type: deviceType,
+        location: location.trim() || undefined,
+        assigned_engineers: assignedEngineers
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to add record");
+      setSubmitting(false);
+      return;
+    }
 
+    onDeviceAdded();
     onBack();
   }
 
@@ -71,28 +83,18 @@ export function AddDevice({ onBack, onAddDevice }: AddDeviceProps) {
         </div>
 
         <div>
-          <label>Network</label>
-          <select
-            value={network}
-            required
-            onChange={(e) => setNetwork(e.target.value)}
-          >
-            <option>Unclassified</option>
-            <option>Confidential</option>
-            <option>Secret</option>
-            <option>Top Secret</option>
-          </select>
-        </div>
-
-        <div>
           <label>Device Type</label>
-          <input
-            type="text"
+          <select
             value={deviceType}
             required
-            placeholder="e.g. Mobile Device"
-            onChange={(e) => setDeviceType(e.target.value)}
-          />
+            onChange={(e) => setDeviceType(e.target.value as DeviceType)}
+          >
+            {DEVICE_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
@@ -100,8 +102,7 @@ export function AddDevice({ onBack, onAddDevice }: AddDeviceProps) {
           <input
             type="text"
             value={assignedEngineers}
-            required
-            placeholder="e.g. Tim, Matt"
+            placeholder="Existing user names, e.g. Tim, Matt"
             onChange={(e) => setAssignedEngineers(e.target.value)}
           />
         </div>
@@ -111,13 +112,20 @@ export function AddDevice({ onBack, onAddDevice }: AddDeviceProps) {
           <input
             type="text"
             value={location}
-            required
             placeholder="e.g. Field Base A"
             onChange={(e) => setLocation(e.target.value)}
           />
         </div>
 
-        <button type="submit">Add Record</button>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Adding..." : "Add Record"}
+        </button>
         <button type="button" onClick={onBack}>
           Back
         </button>

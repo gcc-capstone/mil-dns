@@ -1,15 +1,21 @@
-import type { DummyDNSRecord } from "../App";
+import type { DeviceRecord } from "../api";
 
 type DashboardProps = {
-  records: DummyDNSRecord[];
+  records: DeviceRecord[];
+  loading: boolean;
+  error: string;
   onAddClick: () => void;
   onImportExportClick: () => void;
+  onTicketsClick: () => void;
 };
 
 export function Dashboard({
   records,
+  loading,
+  error,
   onAddClick,
   onImportExportClick,
+  onTicketsClick,
 }: DashboardProps) {
   return (
     <>
@@ -18,6 +24,13 @@ export function Dashboard({
 
       <button onClick={onAddClick}>Add Record</button>
       <button onClick={onImportExportClick}>Import / Export</button>
+      <button onClick={onTicketsClick}>Create Ticket</button>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
       <table>
         <thead>
@@ -25,7 +38,6 @@ export function Dashboard({
             <th>Device Name</th>
             <th>Domain Name</th>
             <th>IPv4 Address</th>
-            <th>Network</th>
             <th>Device Type</th>
             <th>Assigned Engineers</th>
             <th>Location</th>
@@ -34,16 +46,22 @@ export function Dashboard({
 
         <tbody>
           {records.map((record) => (
-            <tr key={record.ipv4Address}>
-              <td>{record.deviceName}</td>
-              <td>{record.domainName}</td>
-              <td>{record.ipv4Address}</td>
-              <td>{record.network}</td>
-              <td>{record.deviceType}</td>
-              <td>{record.assignedEngineers}</td>
+            <tr key={record.id}>
+              <td>{record.device_name}</td>
+              <td>{record.domain_name}</td>
+              <td>{record.ipaddr_v4}</td>
+              <td>{record.device_type}</td>
+              <td>{record.assigned_engineers?.join(", ")}</td>
               <td>{record.location}</td>
             </tr>
           ))}
+          {records.length === 0 && !error && (
+            <tr>
+              <td colSpan={6}>
+                {loading ? "Loading records..." : "No records yet."}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </>

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"backend/internal/models"
+	"fdns-backend/internal/models"
 )
 
 // Create common error types

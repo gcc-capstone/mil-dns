@@ -29,7 +29,7 @@ const initialFormState: TicketFormState = {
   time_resolved: "",
 };
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
 export function Tickets() {
   const [form, setForm] = useState<TicketFormState>(initialFormState);

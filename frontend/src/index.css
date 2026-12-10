@@ -66,3 +66,8 @@ select {
     padding: 8px;
     box-sizing: border-box;
 }
+
+.error {
+    color: #ffb3b3;
+    font-weight: bold;
+}
