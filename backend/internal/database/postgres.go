@@ -4,15 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"fdns-backend/internal/models"
 )
 
-// PostgresStore implements the Store interface backed by a PostgreSQL connection pool.
+// PostgresStore implements the Database interface backed by a PostgreSQL connection pool.
 type PostgresStore struct {
 	pool *pgxpool.Pool
 }
@@ -85,8 +87,91 @@ func scanDevice(row pgx.Row) (models.DeviceRecord, error) {
 
 // CreateDevice atomically inserts a new device and its paired domain_name record inside a transaction.
 func (s *PostgresStore) CreateDevice(ctx context.Context, req models.CreateDeviceRequest) (models.DeviceRecord, error) {
-	// TODO: Begin tx -> INSERT INTO device -> INSERT INTO domain_name -> Commit
-	return models.DeviceRecord{}, nil
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return models.DeviceRecord{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	// The schema has no unique constraint on ipaddr_v4, so check explicitly.
+	var ipTaken bool
+	err = tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM device WHERE ipaddr_v4 = $1::inet)`, req.IPv4,
+	).Scan(&ipTaken)
+	if err != nil {
+		return models.DeviceRecord{}, err
+	}
+	if ipTaken {
+		return models.DeviceRecord{}, ErrDuplicateIP
+	}
+
+	var deviceType *string
+	if req.DeviceType != nil {
+		t := string(*req.DeviceType)
+		deviceType = &t
+	}
+
+	var id int
+	err = tx.QueryRow(ctx, `
+		INSERT INTO device (device_name, ipaddr_v4, ipaddr_v6, status, device_type, location)
+		VALUES ($1, $2::inet, $3::inet, $4::status, $5::device_type, $6)
+		RETURNING id`,
+		req.DeviceName, req.IPv4, req.IPv6, string(models.StatusOnline), deviceType, req.Location,
+	).Scan(&id)
+	if err != nil {
+		return models.DeviceRecord{}, mapPgError(err)
+	}
+
+	_, err = tx.Exec(ctx,
+		`INSERT INTO domain_name (device_id, hostname, upstream_domain) VALUES ($1, $2, $3)`,
+		id, req.DomainName, req.UpstreamDomain,
+	)
+	if err != nil {
+		return models.DeviceRecord{}, mapPgError(err)
+	}
+
+	if err := assignEngineers(ctx, tx, id, req.AssignedEngineers); err != nil {
+		return models.DeviceRecord{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return models.DeviceRecord{}, mapPgError(err)
+	}
+	return s.GetDeviceByID(ctx, id)
+}
+
+// assignEngineers links a device to existing users by name. Any name without a
+// matching user row fails the whole request with ErrInvalidRef.
+func assignEngineers(ctx context.Context, tx pgx.Tx, deviceID int, names []string) error {
+	cleaned := make([]string, 0, len(names))
+	for _, name := range names {
+		if name = strings.TrimSpace(name); name != "" {
+			cleaned = append(cleaned, name)
+		}
+	}
+	if len(cleaned) == 0 {
+		return nil
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT n FROM unnest($1::text[]) AS n
+		WHERE NOT EXISTS (SELECT 1 FROM "user" AS u WHERE u.name = n)`, cleaned)
+	if err != nil {
+		return err
+	}
+	unknown, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	if len(unknown) > 0 {
+		return fmt.Errorf("%w: no user named %s", ErrInvalidRef, strings.Join(unknown, ", "))
+	}
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO device_user_assignment (device_assigned, user_assigned)
+		SELECT DISTINCT $1::integer, u.id FROM "user" AS u WHERE u.name = ANY($2::text[])`,
+		deviceID, cleaned)
+	return mapPgError(err)
 }
 
 // ---------- Ticket Methods ----------
@@ -133,13 +218,66 @@ func scanTicket(row pgx.Row) (models.Ticket, error) {
 
 // CreateTicket inserts a new ticket and updates any linked 'online' device to 'online - active ticket' in a transaction.
 func (s *PostgresStore) CreateTicket(ctx context.Context, req models.CreateTicketRequest) (models.Ticket, error) {
-	// TODO: Begin tx -> INSERT INTO ticket -> UPDATE device status if device_id is set -> Commit
-	return models.Ticket{}, nil
+	// Until auth exists, tickets without a user_id belong to the dev user (see README).
+	userID := defaultUserID
+	if req.UserID != nil {
+		userID = *req.UserID
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return models.Ticket{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	var id int
+	err = tx.QueryRow(ctx, `
+		INSERT INTO ticket (user_id, device_id, title, ticket_type, priority, description, deadline)
+		VALUES ($1, $2, $3, $4::ticket_type, $5::priority, $6, $7)
+		RETURNING id`,
+		userID, req.DeviceID, req.Title, string(req.TicketType), string(req.Priority),
+		req.Description, req.Deadline,
+	).Scan(&id)
+	if err != nil {
+		return models.Ticket{}, mapPgError(err)
+	}
+
+	if req.DeviceID != nil {
+		_, err = tx.Exec(ctx,
+			`UPDATE device SET status = $1::status WHERE id = $2 AND status = $3::status`,
+			string(models.StatusOnlineActiveTicket), *req.DeviceID, string(models.StatusOnline),
+		)
+		if err != nil {
+			return models.Ticket{}, mapPgError(err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return models.Ticket{}, mapPgError(err)
+	}
+	return s.GetTicketByID(ctx, id)
 }
+
+// defaultUserID owns tickets created without a user_id until auth is added.
+const defaultUserID = 1
 
 // ---------- Helper Functions ----------
 // mapPgError translates PostgreSQL SQLSTATE error codes (unique and foreign-key violations) into sentinel errors.
 func mapPgError(err error) error {
-	// TODO: Map *pgconn.PgError codes (23505, 23503) to ErrDuplicateDomain, ErrDuplicateIP, or ErrInvalidRef
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	switch pgErr.Code {
+	case "23505": // unique_violation
+		switch pgErr.TableName {
+		case "domain_name":
+			return ErrDuplicateDomain
+		case "device":
+			return ErrDuplicateIP
+		}
+	case "23503": // foreign_key_violation
+		return ErrInvalidRef
+	}
 	return err
 }

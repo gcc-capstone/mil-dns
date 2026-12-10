@@ -1,58 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getDevices, type DeviceRecord } from "./api";
 import { Dashboard } from "./screens/dashboard";
 import { AddDevice } from "./screens/addDevice";
 import { ImportExport } from "./screens/importExport";
+import { Tickets } from "./screens/tickets";
 import "./index.css";
 
-export type DummyDNSRecord = {
-  deviceName: string;
-  domainName: string;
-  ipv4Address: string;
-  ipv6Address?: string;
-  network: string;
-  deviceType: string;
-  assignedEngineers: string;
-  location: string;
-};
-
-type Page = "records" | "add" | "importExport";
-
-const INITIAL_RECORDS: DummyDNSRecord[] = [
-  {
-    deviceName: "drone1",
-    domainName: "drone1.frontline.local",
-    ipv4Address: "192.168.1.10",
-    network: "Confidential",
-    deviceType: "Mobile Device",
-    assignedEngineers: "Tim",
-    location: "Field A",
-  },
-  {
-    deviceName: "James's Phone",
-    domainName: "jphone.frontline.local",
-    ipv4Address: "192.168.1.20",
-    network: "Unclassified",
-    deviceType: "Mobile Device",
-    assignedEngineers: "Matt",
-    location: "Field A",
-  },
-  {
-    deviceName: "Cole's Laptop",
-    domainName: "claptop.frontline.local",
-    ipv4Address: "192.168.1.30",
-    network: "Top Secret",
-    deviceType: "Laptop",
-    assignedEngineers: "Tim",
-    location: "Field A",
-  },
-];
+type Page = "records" | "add" | "importExport" | "tickets";
 
 export function App() {
   const [page, setPage] = useState<Page>("records");
-  const [records, setRecords] = useState<DummyDNSRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<DeviceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadCount, setReloadCount] = useState(0);
 
-  function handleAddDevice(record: DummyDNSRecord) {
-    setRecords((prev) => [...prev, record]);
+  useEffect(() => {
+    let cancelled = false;
+
+    getDevices()
+      .then((devices) => {
+        if (cancelled) return;
+        setRecords(devices);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load records");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadCount]);
+
+  function reloadRecords() {
+    setReloadCount((count) => count + 1);
   }
 
   return (
@@ -60,20 +46,39 @@ export function App() {
       {page === "records" && (
         <Dashboard
           records={records}
+          loading={loading}
+          error={error}
           onAddClick={() => setPage("add")}
           onImportExportClick={() => setPage("importExport")}
+          onTicketsClick={() => setPage("tickets")}
         />
       )}
 
       {page === "add" && (
         <AddDevice
           onBack={() => setPage("records")}
-          onAddDevice={handleAddDevice}
+          onDeviceAdded={reloadRecords}
         />
       )}
 
       {page === "importExport" && (
         <ImportExport onBack={() => setPage("records")} />
+      )}
+
+      {page === "tickets" && (
+        <>
+          <Tickets />
+          <button
+            type="button"
+            onClick={() => {
+              // A new ticket can change its device's status
+              reloadRecords();
+              setPage("records");
+            }}
+          >
+            Back
+          </button>
+        </>
       )}
     </main>
   );

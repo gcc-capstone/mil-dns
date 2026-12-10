@@ -3,13 +3,14 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/netip"
 	"strconv"
 	"strings"
 
-	"backend/internal/models"
-	"backend/internal/database"
+	"fdns-backend/internal/database"
+	"fdns-backend/internal/models"
 )
 
 type Server struct {
@@ -37,11 +38,16 @@ func (s *Server) Routes() http.Handler {
 	// Add a new ticket
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 
-	return withCORS(WithLogging(mux))
+	return WithCORS(WithLogging(mux))
 }
 
 func (s *Server) handleGetDevices(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.store.GetDevices())
+	devices, err := s.database.GetDevices(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, devices)
 }
 
 func (s *Server) handleGetDeviceByID(w http.ResponseWriter, r *http.Request) {
@@ -52,9 +58,13 @@ func (s *Server) handleGetDeviceByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	device, err := s.store.GetDevice(id)
+	device, err := s.database.GetDeviceByID(r.Context(), id)
 	if errors.Is(err, database.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Device not found")
+		return
+	}
+	if err != nil {
+		writeInternalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, device)
@@ -102,13 +112,15 @@ func (s *Server) handleAddDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := s.store.CreateDevice(req)
+	created, err := s.database.CreateDevice(r.Context(), req)
 	if err != nil {
 		switch {
 		case errors.Is(err, database.ErrDuplicateDomain), errors.Is(err, database.ErrDuplicateIP):
 			writeError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, database.ErrInvalidRef):
+			writeError(w, http.StatusBadRequest, err.Error())
 		default:
-			writeError(w, http.StatusInternalServerError, "failed to create device")
+			writeInternalError(w, r, err)
 		}
 		return
 	}
@@ -117,7 +129,12 @@ func (s *Server) handleAddDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetTickets(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.store.GetTickets())
+	tickets, err := s.database.GetTickets(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, tickets)
 }
 
 func (s *Server) handleGetTicketByID(w http.ResponseWriter, r *http.Request) {
@@ -128,9 +145,13 @@ func (s *Server) handleGetTicketByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ticket, err := s.store.GetTicket(id)
+	ticket, err := s.database.GetTicketByID(r.Context(), id)
 	if errors.Is(err, database.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Ticket not found")
+		return
+	}
+	if err != nil {
+		writeInternalError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, ticket)
@@ -161,13 +182,13 @@ func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := s.store.CreateTicket(req)
+	created, err := s.database.CreateTicket(r.Context(), req)
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			writeError(w, http.StatusBadRequest, "related device_id does not exist")
+		if errors.Is(err, database.ErrInvalidRef) {
+			writeError(w, http.StatusBadRequest, "related user_id or device_id does not exist")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "failed to create ticket")
+		writeInternalError(w, r, err)
 		return
 	}
 
@@ -193,4 +214,11 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// writeInternalError logs the underlying error and returns a generic 500 so
+// driver details never reach the client.
+func writeInternalError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeError(w, http.StatusInternalServerError, "internal server error")
 }
