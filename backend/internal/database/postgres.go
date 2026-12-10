@@ -2,7 +2,9 @@ package database
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"fdns-backend/internal/models"
@@ -26,16 +28,48 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 
 // ---------- Device Methods ----------
 
-// ListDevices queries all devices joined with their paired domain names, ordered by device ID.
-func (s *PostgresStore) ListDevices(ctx context.Context) ([]models.DeviceRecord, error) {
-	// TODO: Query device LEFT JOIN domain_name and scan rows into []models.DeviceRecord
-	return nil, nil
+const selectDevice = `
+	SELECT d.id, COALESCE(d.device_name, ''), host(d.ipaddr_v4), host(d.ipaddr_v6),
+	       COALESCE(d.status::text, ''), COALESCE(d.device_type::text, ''), d.location,
+	       COALESCE(dn.hostname, ''), dn.upstream_domain,
+	       ARRAY(
+	           SELECT u.name
+	           FROM device_user_assignment AS a
+	           JOIN "user" AS u ON u.id = a.user_assigned
+	           WHERE a.device_assigned = d.id AND u.name IS NOT NULL
+	           ORDER BY u.id
+	       )
+	FROM device AS d
+	LEFT JOIN domain_name AS dn ON dn.device_id = d.id`
+
+// GetDevices returns device records ordered by device ID.
+func (s *PostgresStore) GetDevices(ctx context.Context) ([]models.DeviceRecord, error) {
+	rows, err := s.pool.Query(ctx, selectDevice+` ORDER BY d.id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.DeviceRecord, error) {
+		return scanDevice(row)
+	})
 }
 
-// GetDevice fetches a single device and its paired domain name by ID, returning ErrNotFound if no row exists.
-func (s *PostgresStore) GetDevice(ctx context.Context, id int) (models.DeviceRecord, error) {
-	// TODO: Query single device by ID and map pgx.ErrNoRows to ErrNotFound
-	return models.DeviceRecord{}, nil
+// GetDeviceByID returns ErrNotFound when no device has the given ID.
+func (s *PostgresStore) GetDeviceByID(ctx context.Context, id int) (models.DeviceRecord, error) {
+	device, err := scanDevice(s.pool.QueryRow(ctx, selectDevice+` WHERE d.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.DeviceRecord{}, ErrNotFound
+	}
+	return device, err
+}
+
+func scanDevice(row pgx.Row) (models.DeviceRecord, error) {
+	var device models.DeviceRecord
+	err := row.Scan(
+		&device.ID, &device.DeviceName, &device.IPv4, &device.IPv6,
+		&device.Status, &device.DeviceType, &device.Location,
+		&device.DomainName, &device.UpstreamDomain, &device.AssignedEngineers,
+	)
+	return device, err
 }
 
 // CreateDevice atomically inserts a new device and its paired domain_name record inside a transaction.
