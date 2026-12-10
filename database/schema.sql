@@ -88,6 +88,6 @@ CREATE TABLE device_user_assignment (
 CREATE TABLE domain_name (
     device_id INTEGER UNIQUE REFERENCES device(id),
     hostname VARCHAR PRIMARY KEY,
-    upstream_domain VARCHAR REFERENCES domain_name(hostname)
+    upstream_domain VARCHAR
 );
 

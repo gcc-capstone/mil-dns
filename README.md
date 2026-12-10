@@ -1,1 +1,61 @@
-Initial README for mil-dns
+# Frontline DNS (mil-dns)
+
+A DNS record and ticket manager: React frontend, Go backend, PostgreSQL database.
+
+## Running with Docker
+
+```bash
+docker compose up --build -d   # start database, backend and frontend
+docker compose logs -f backend # follow backend logs
+docker compose down            # stop (add -v to also wipe the database)
+```
+
+Then open http://localhost:5173. The UI reaches the API through the same port
+(`/api` is proxied to the backend), so only 5173 has to be free in the browser.
+The API is also published directly on http://localhost:8080 and Postgres on
+localhost:5432. The schema and sample data load automatically the
+first time the database volume is created. Re-run with `--build` after code
+changes.
+
+## Running without Docker
+
+1. **Database** — install PostgreSQL and load the schema as described in
+   [database/README.md](database/README.md). Optionally load sample data:
+
+   ```bash
+   psql -h localhost -U fdns -d fdns -v ON_ERROR_STOP=1 --single-transaction -f database/seed.sql
+   ```
+
+2. **Backend** — serves the API on http://localhost:8080:
+
+   ```bash
+   cd backend
+   go run ./cmd/server
+   ```
+
+   | Variable | Default |
+   |---|---|
+   | `PORT` | `8080` |
+   | `DATABASE_URL` | `postgres://fdns:development@localhost:5432/fdns` |
+
+3. **Frontend** — serves the UI on http://localhost:5173:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   The dev server proxies `/api` to `http://localhost:8080`; set
+   `API_PROXY_TARGET` if the backend is elsewhere.
+
+## API
+
+| Route | Description |
+|---|---|
+| `GET /api/devices` | List devices with their domain name and assigned engineers |
+| `GET /api/devices/{id}` | Get one device |
+| `POST /api/devices` | Create a device and its domain name |
+| `GET /api/tickets` | List tickets, newest first |
+| `GET /api/tickets/{id}` | Get one ticket |
+| `POST /api/tickets` | Create a ticket |

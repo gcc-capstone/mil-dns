@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"backend/internal/api"
-	"backend/internal/database"
+	"fdns-backend/internal/api"
+	"fdns-backend/internal/database"
 )
 
 func main() {
@@ -20,8 +20,21 @@ func main() {
 		port = "8080"
 	}
 
-	db := database.NewDatabase()
-	apiServer := api.NewServer(db)
+	// Defaults to the local development database described in database/README.md
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = "postgres://fdns:development@localhost:5432/fdns"
+	}
+
+	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 10*time.Second)
+	pool, err := database.Connect(connectCtx, dbURL)
+	cancelConnect()
+	if err != nil {
+		log.Fatalf("database connection failed: %v", err)
+	}
+	defer pool.Close()
+
+	apiServer := api.NewServer(database.NewPostgresStore(pool))
 
 	srv := &http.Server{
 		Addr:         ":" + port,
@@ -47,6 +60,6 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatalf("forced shutdown: %v", err)
+		log.Printf("forced shutdown: %v", err)
 	}
 }
