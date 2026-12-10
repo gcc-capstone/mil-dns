@@ -11,13 +11,15 @@ type DummyDNSRecord = {
   location: string;
 };
 
-type Page = "records" | "add";
+type Page = "records" | "add" | "importExport";
 
 function DevicesPage({
-  records, onAddClick,} :
+  records, onAddClick, onImportExportClick,
+} :
   {
     records: DummyDNSRecord[];
     onAddClick: () => void;
+    onImportExportClick: () => void;
   })
   {
     return (
@@ -29,12 +31,20 @@ function DevicesPage({
                 <button onClick={onAddClick}>
                   Add Record
                 </button>
+                <button onClick={onImportExportClick}>
+                  Import / Export
+                </button>
 
                 <table>
                     <thead>
                         <tr>
-                            <th>Hostname</th>
-                            <th>IP Address</th>
+                            <th>Device Name</th>
+                            <th>Domain Name</th>
+                            <th>IPv4 Address</th>
+                            <th>Network</th>
+                            <th>Device Type</th>
+                            <th>Assigned Engineers</th>
+                            <th>Location</th>
                         </tr>
                     </thead>
 
@@ -42,8 +52,8 @@ function DevicesPage({
                         {records.map((record) => (
                             <tr key={record.ipv4Address}>
                                 <td>{record.deviceName}</td>
-                                <td>{record.ipv4Address}</td>
                                 <td>{record.domainName}</td>
+                                <td>{record.ipv4Address}</td>
                                 <td>{record.network}</td>
                                 <td>{record.deviceType}</td>
                                 <td>{record.assignedEngineers}</td>
@@ -98,6 +108,8 @@ const [location, setLocation] = useState("");
             <label>Device Name</label>
             <input type="text"
             value={deviceName}
+            required
+            placeholder="e.g. Drone 1"
             onChange={(e) => setDeviceName(e.target.value)}
             />
           </div>
@@ -106,6 +118,8 @@ const [location, setLocation] = useState("");
             <label>Domain Name</label>
           <input type="text"
                   value={domainName}
+                  required
+                  placeholder="e.g. drone1.frontline.local"
                   onChange={(e) => setDomainName(e.target.value)}
                   />
           </div>
@@ -113,6 +127,9 @@ const [location, setLocation] = useState("");
             <label>IPv4 Address</label>
           <input type="text"
                   value={ipv4Address}
+                  required
+                  placeholder="e.g. 192.168.1.10"
+                  pattern="^(\d{1,3}\.){3}\d{1,3}$"
                   onChange={(e) => setIpv4Address(e.target.value)}
                   />
           </div>
@@ -120,6 +137,7 @@ const [location, setLocation] = useState("");
             <label>Network</label>
           <select
                   value={network}
+                  required
                   onChange={(e) => setNetwork(e.target.value)}
                   >
                     <option>Unclassified</option>
@@ -132,6 +150,8 @@ const [location, setLocation] = useState("");
             <label>Device Type</label>
           <input type="text"
                   value={deviceType}
+                  required
+                  placeholder="e.g. Mobile Device"
                   onChange={(e) => setDeviceType(e.target.value)}
                   />
           </div>
@@ -139,6 +159,8 @@ const [location, setLocation] = useState("");
             <label>Assigned Engineers</label>
           <input type="text"
                   value={assignedEngineers}
+                  required
+                  placeholder="e.g. Tim, Matt"
                   onChange={(e) => setAssignedEngineers(e.target.value)}
                   />
           </div>
@@ -146,6 +168,8 @@ const [location, setLocation] = useState("");
             <label>Location</label>
           <input type="text"
                   value={location}
+                  required
+                  placeholder="e.g. Field Base A"
                   onChange={(e) => setLocation(e.target.value)}
                   />
           </div>
@@ -165,6 +189,40 @@ const [location, setLocation] = useState("");
 
   )
 }
+
+function ImportExportPage({
+  onBack,
+} : {
+  onBack: () => void;
+}) {
+  return (
+    <>
+      <h1>Import / Export Records</h1>
+
+      <h2> Import from Excel</h2>
+
+      <input
+        type="file"
+        accept=".xlsx"
+    />
+    <h2>Export to Excel</h2>
+
+    <button>
+      Export Records
+    </button>
+
+    <br />
+
+    <button
+      type="button"
+      onClick={onBack}
+      >
+        Back
+      </button>
+    </>
+  );
+}
+
 
 export function App() {
   const [page, setPage] = useState<Page>("records");
@@ -204,16 +262,21 @@ export function App() {
                 <DevicesPage
                     records={records}
                     onAddClick={() => setPage("add")}
+                    onImportExportClick={() => setPage("importExport")}
                 />
-            ) : (
+            ) : page === "add" ? (
                 <AddDevicePage
                   onBack={() => setPage("records")}
                   onAddDevice={(record) => {
                     setRecords([...records, record]);
                   }}
                   />
-            )}
+            ) : (
+                <ImportExportPage
+                onBack={() => setPage("records")}
+                />
+              )}
      </main>
-  );
+    );
 }
 export default App;
