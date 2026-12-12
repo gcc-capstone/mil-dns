@@ -166,5 +166,5 @@ type CreateTicketRequest struct {
 	Description string     `json:"description"`
 	DeviceID    *int       `json:"device_id,omitempty"`
 	UserID      *int       `json:"user_id,omitempty"` // Optional until auth is added
-	Deadline    *time.Time `json:"deadline,omitempty"`
+	AssignedAdmin *int     `json:"assigned_admin,omitempty"`
 }

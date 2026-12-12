@@ -145,7 +145,7 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
       ticket_type: form.ticket_type,
       priority: form.priority,
       description: form.description.trim(),
-      deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
+      assigned_admin: form.assigned_admin ? Number(form.assigned_admin) : null,
     };
 
     try {
@@ -190,14 +190,36 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
     <div>
       <h1>Create Ticket</h1>
 
-      <p>
-        Logged-in User ID:{" "}
-        {loggedInUserId !== null ? loggedInUserId : "Not signed in (connect auth)"}
-      </p>
-
       {lookupError && <p>Lookup notice: {lookupError}</p>}
 
       <form onSubmit={handleSubmit}>
+
+        <div>
+          <label htmlFor="ticket_type">Ticket Type (required): </label>
+          <select
+            id="ticket_type"
+            value={form.ticket_type}
+            onChange={(e) =>
+              handleChange("ticket_type", e.target.value as TicketTypeOption)
+            }
+          >
+            <option value="problem">problem</option>
+            <option value="new_device">new_device</option>
+            <option value="miscellaneous">miscellaneous</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="title">Title (required): </label>
+          <input
+            id="title"
+            type="text"
+            required
+            value={form.title}
+            onChange={(e) => handleChange("title", e.target.value)}
+          />
+        </div>
+
         <div>
           <label htmlFor="device_search">Search Devices: </label>
           <input
@@ -219,7 +241,8 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
             <option value="">-- None --</option>
             {filteredDevices.map((device) => (
               <option key={device.id} value={String(device.id)}>
-                {device.device_name ?? `Device #${device.id}`}
+                {`${device.id}`}
+                {device.device_name ?? `${device.device_name}`}
                 {device.domain_name ? ` (${device.domain_name})` : ""}
                 {device.ipaddr_v4 ? ` - ${device.ipaddr_v4}` : ""}
               </option>
@@ -228,7 +251,17 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
         </div>
 
         <div>
-          <label htmlFor="assigned_admin">Assigned Admin ID (not sent on create): </label>
+          <label htmlFor="description">Description (required): </label>
+          <textarea
+            id="description"
+            required
+            value={form.description}
+            onChange={(e) => handleChange("description", e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="assigned_admin">Assigned Admin ID: </label>
           <select
             id="assigned_admin"
             value={form.assigned_admin}
@@ -236,36 +269,11 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
           >
             {admins.map((admin) => (
               <option key={admin.id} value={String(admin.id)}>
+                {`${admin.id}`}
                 {admin.grade ? `${admin.grade} ` : ""}
-                {admin.name ?? `Admin #${admin.id}`}
+                {admin.name ?? `${admin.name}`}
               </option>
             ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="title">Title (required): </label>
-          <input
-            id="title"
-            type="text"
-            required
-            value={form.title}
-            onChange={(e) => handleChange("title", e.target.value)}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="ticket_type">Ticket Type (required): </label>
-          <select
-            id="ticket_type"
-            value={form.ticket_type}
-            onChange={(e) =>
-              handleChange("ticket_type", e.target.value as TicketTypeOption)
-            }
-          >
-            <option value="problem">problem</option>
-            <option value="new_device">new_device</option>
-            <option value="miscellaneous">miscellaneous</option>
           </select>
         </div>
 
@@ -282,45 +290,6 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
             <option value="preferred">preferred</option>
             <option value="urgent">urgent</option>
           </select>
-        </div>
-
-        <div>
-          <label htmlFor="description">Description (required): </label>
-          <textarea
-            id="description"
-            required
-            value={form.description}
-            onChange={(e) => handleChange("description", e.target.value)}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="deadline">Deadline: </label>
-          <input
-            id="deadline"
-            type="datetime-local"
-            value={form.deadline}
-            onChange={(e) => handleChange("deadline", e.target.value)}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="resolution_note">Resolution Note (not sent on create): </label>
-          <textarea
-            id="resolution_note"
-            value={form.resolution_note}
-            onChange={(e) => handleChange("resolution_note", e.target.value)}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="time_resolved">Time Resolved (not sent on create): </label>
-          <input
-            id="time_resolved"
-            type="datetime-local"
-            value={form.time_resolved}
-            onChange={(e) => handleChange("time_resolved", e.target.value)}
-          />
         </div>
 
         <button type="submit" disabled={isSubmitting}>
