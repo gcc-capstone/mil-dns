@@ -1,17 +1,195 @@
-type TicketsProps = {
-  onCreateTicketClick?: () => void;
-};
+import { useEffect, useMemo, useState } from "react";
+import type { UserRole } from "../App";
 
-export function Tickets({ onCreateTicketClick }: TicketsProps) {
+export type TicketType = "problem" | "new_device" | "miscellaneous";
+export type TicketPriority = "urgent" | "preferred" | "routine";
+
+export interface TicketRecord {
+  id: number;
+  user_id: number;
+  device_id?: number | null;
+  assigned_admin?: number | null;
+  title?: string | null;
+  ticket_type?: TicketType | null;
+  priority?: TicketPriority | null;
+  description?: string | null;
+  deadline?: string | null;
+  time_created?: string | null;
+  resolution_note?: string | null;
+  time_resolved?: string | null;
+}
+
+type S6Tab = "created" | "assigned";
+
+interface TicketsProps {
+  role?: UserRole;
+  currentUserId?: number | null;
+  onCreateTicketClick?: () => void;
+}
+
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
+
+function formatTimestamp(value?: string | null): string {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
+}
+
+export function Tickets({
+  role = "Soldier",
+  currentUserId = null,
+  onCreateTicketClick,
+}: TicketsProps) {
+  const [tickets, setTickets] = useState<TicketRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<S6Tab>("created");
+  const [reloadCount, setReloadCount] = useState<number>(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+
+    fetch(`${API_BASE_URL}/api/tickets`)
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          throw new Error(text || `Failed to load tickets (${res.status})`);
+        }
+        return res.json();
+      })
+      .then((data: unknown) => {
+        if (cancelled) return;
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected tickets response format");
+        }
+        setTickets(data as TicketRecord[]);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load tickets");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadCount]);
+
+  const visibleTickets = useMemo(() => {
+    if (currentUserId === null) {
+      return tickets;
+    }
+
+    if (role === "Soldier") {
+      return tickets.filter((ticket) => ticket.user_id === currentUserId);
+    }
+
+    if (activeTab === "assigned") {
+      return tickets.filter((ticket) => ticket.assigned_admin === currentUserId);
+    }
+
+    return tickets.filter((ticket) => ticket.user_id === currentUserId);
+  }, [tickets, role, currentUserId, activeTab]);
+
   return (
     <div>
-      <h1>Tickets</h1>
-      {onCreateTicketClick && (
-        <button type="button" onClick={onCreateTicketClick}>
-          Create Ticket
+      <div>
+        <h1>Tickets</h1>
+        <button type="button" onClick={() => setReloadCount((c) => c + 1)}>
+          Refresh
         </button>
+        {onCreateTicketClick && (
+          <button type="button" onClick={onCreateTicketClick}>
+            Create Ticket
+          </button>
+        )}
+      </div>
+
+      {currentUserId === null && (
+        <p>
+          Note: No logged-in user ID provided yet. Showing all returned tickets until
+          user auth is connected.
+        </p>
       )}
-      <p>Ticket list view placeholder.</p>
+
+      {role === "S6" && (
+        <div role="tablist" aria-label="S6 Ticket Views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "created"}
+            onClick={() => setActiveTab("created")}
+          >
+            Created
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "assigned"}
+            onClick={() => setActiveTab("assigned")}
+          >
+            Assigned
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert">
+          {error}
+        </p>
+      )}
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Priority</th>
+            <th>Description</th>
+            <th>Created By (User ID)</th>
+            <th>Assigned Admin ID</th>
+            <th>Device ID</th>
+            <th>Deadline</th>
+            <th>Created</th>
+            <th>Resolved</th>
+            <th>Resolution Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleTickets.map((ticket) => (
+            <tr key={ticket.id}>
+              <td>{ticket.id}</td>
+              <td>{ticket.title ?? "—"}</td>
+              <td>{ticket.ticket_type ?? "—"}</td>
+              <td>{ticket.priority ?? "—"}</td>
+              <td>{ticket.description ?? "—"}</td>
+              <td>{ticket.user_id}</td>
+              <td>{ticket.assigned_admin ?? "—"}</td>
+              <td>{ticket.device_id ?? "—"}</td>
+              <td>{formatTimestamp(ticket.deadline)}</td>
+              <td>{formatTimestamp(ticket.time_created)}</td>
+              <td>{formatTimestamp(ticket.time_resolved)}</td>
+              <td>{ticket.resolution_note ?? "—"}</td>
+            </tr>
+          ))}
+          {visibleTickets.length === 0 && !error && (
+            <tr>
+              <td colSpan={12}>
+                {loading
+                  ? "Loading tickets..."
+                  : role === "S6"
+                    ? `No ${activeTab} tickets found.`
+                    : "No tickets found."}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }
