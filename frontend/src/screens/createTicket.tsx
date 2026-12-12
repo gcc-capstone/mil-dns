@@ -31,6 +31,7 @@ interface TicketFormState {
 
 interface TicketsProps {
   currentUserId?: number | null;
+  onTicketCreated?: () => void;
 }
 
 const initialFormState: TicketFormState = {
@@ -47,7 +48,10 @@ const initialFormState: TicketFormState = {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
-export function CreateTicket({ currentUserId = null }: TicketsProps) {
+export function CreateTicket({
+  currentUserId = null,
+  onTicketCreated,
+}: TicketsProps) {
   const [form, setForm] = useState<TicketFormState>(initialFormState);
   const [admins, setAdmins] = useState<AdminOption[]>([]);
   const [devices, setDevices] = useState<DeviceOption[]>([]);
@@ -170,13 +174,17 @@ export function CreateTicket({ currentUserId = null }: TicketsProps) {
         throw new Error(errorMessage);
       }
 
-      setStatusMessage(
-        data && typeof data === "object" && "id" in data
-          ? `Ticket #${String(data.id)} created.`
-          : "Ticket created."
-      );
       setForm(initialFormState);
       setDeviceSearch("");
+      if (onTicketCreated) {
+        onTicketCreated();
+      } else {
+        setStatusMessage(
+          data && typeof data === "object" && "id" in data
+            ? `Ticket #${String(data.id)} created.`
+            : "Ticket created."
+        );
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to submit ticket.";
