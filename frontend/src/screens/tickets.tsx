@@ -122,6 +122,7 @@ export function Tickets({
             type="button"
             role="tab"
             aria-selected={activeTab === "created"}
+            className={activeTab === "created" ? "active" : ""}
             onClick={() => setActiveTab("created")}
           >
             Created
@@ -130,6 +131,7 @@ export function Tickets({
             type="button"
             role="tab"
             aria-selected={activeTab === "assigned"}
+            className={activeTab === "assigned" ? "active" : ""}
             onClick={() => setActiveTab("assigned")}
           >
             Assigned

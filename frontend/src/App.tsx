@@ -87,7 +87,11 @@ export function App() {
         )}
 
         {page === "tickets" && (
-          <Tickets onCreateTicketClick={() => handleNavigate("createTicket")} />
+          <Tickets
+            role={role}
+            currentUserId={null} // Replace with logged-in user's ID when auth is wired
+            onCreateTicketClick={() => handleNavigate("createTicket")}
+          />
         )}
 
         {page === "createTicket" && <CreateTicket />}
