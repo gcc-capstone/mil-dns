@@ -25,6 +25,7 @@ interface TicketsProps {
   role?: UserRole;
   currentUserId?: number | null;
   onCreateTicketClick?: () => void;
+  onSelectTicket?: (ticket: TicketRecord) => void;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
@@ -54,6 +55,7 @@ export function Tickets({
   role = "Soldier",
   currentUserId = null,
   onCreateTicketClick,
+  onSelectTicket,
 }: TicketsProps) {
   const [tickets, setTickets] = useState<TicketRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -193,9 +195,31 @@ export function Tickets({
         </thead>
         <tbody>
           {visibleTickets.map((ticket) => (
-            <tr key={ticket.id}>
+            <tr
+              key={ticket.id}
+              onClick={
+                role === "S6" && onSelectTicket
+                  ? () => onSelectTicket(ticket)
+                  : undefined
+              }
+              style={role === "S6" ? { cursor: "pointer" } : undefined}
+            >
               <td>{ticket.id}</td>
-              <td>{ticket.title ?? "—"}</td>
+              <td>
+                {role === "S6" && onSelectTicket ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectTicket(ticket);
+                    }}
+                  >
+                    {ticket.title ?? `Ticket #${ticket.id}`}
+                  </button>
+                ) : (
+                  (ticket.title ?? "—")
+                )}
+              </td>
               <td>{ticket.ticket_type ?? "—"}</td>
               <td>{ticket.priority ?? "—"}</td>
               <td>{ticket.description ?? "—"}</td>
