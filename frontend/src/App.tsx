@@ -5,9 +5,10 @@ import { Dashboard } from "./screens/dashboard";
 import { AddDevice } from "./screens/addDevice";
 import { ImportExport } from "./screens/importExport";
 import { Tickets } from "./screens/tickets";
+import { CreateTicket } from "./screens/createTicket";
 import "./index.css";
 
-export type Page = "records" | "add" | "importExport" | "tickets";
+export type Page = "records" | "add" | "importExport" | "tickets" | "createTicket";
 export type UserRole = "Soldier" | "S6";
 
 export function App() {
@@ -45,7 +46,7 @@ export function App() {
   }
 
   function handleNavigate(nextPage: Page) {
-    if (page === "tickets" && nextPage === "records") {
+    if ((page === "tickets" || page === "createTicket") && nextPage === "records") {
       // A new ticket can change its device's status
       reloadRecords();
     }
@@ -69,7 +70,8 @@ export function App() {
             error={error}
             onAddClick={() => handleNavigate("add")}
             onImportExportClick={() => handleNavigate("importExport")}
-            onTicketsClick={() => handleNavigate("tickets")}
+            //onTicketsClick={() => handleNavigate("tickets")}
+            onCreateTicketClick={() => handleNavigate("createTicket")}
           />
         )}
 
@@ -84,7 +86,11 @@ export function App() {
           <ImportExport onBack={() => handleNavigate("records")} />
         )}
 
-        {page === "tickets" && <Tickets />}
+        {page === "tickets" && (
+          <Tickets onCreateTicketClick={() => handleNavigate("createTicket")} />
+        )}
+
+        {page === "createTicket" && <CreateTicket />}
       </main>
     </div>
   );
