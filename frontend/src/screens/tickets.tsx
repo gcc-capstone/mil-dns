@@ -29,6 +29,21 @@ interface TicketsProps {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
 
+const PRIORITY_RANK: Record<TicketPriority, number> = {
+  urgent: 0,
+  preferred: 1,
+  routine: 2,
+};
+
+function isTicketResolved(ticket: TicketRecord): boolean {
+  return Boolean(ticket.time_resolved && ticket.time_resolved.trim() !== "");
+}
+
+function getPriorityRank(priority?: TicketPriority | null): number {
+  if (!priority) return 3;
+  return PRIORITY_RANK[priority] ?? 3;
+}
+
 function formatTimestamp(value?: string | null): string {
   if (!value) return "—";
   const parsed = new Date(value);
@@ -80,20 +95,34 @@ export function Tickets({
   }, [reloadCount]);
 
   const visibleTickets = useMemo(() => {
-    if (currentUserId === null) {
-      return tickets;
-    }
+  let filtered = tickets;
 
+  if (currentUserId !== null) {
     if (role === "Soldier") {
-      return tickets.filter((ticket) => ticket.user_id === currentUserId);
+      filtered = tickets.filter((ticket) => ticket.user_id === currentUserId);
+    } else if (activeTab === "assigned") {
+      filtered = tickets.filter((ticket) => ticket.assigned_admin === currentUserId);
+    } else {
+      filtered = tickets.filter((ticket) => ticket.user_id === currentUserId);
+    }
+  }
+
+  return [...filtered].sort((a, b) => {
+    const resolvedDiff = Number(isTicketResolved(a)) - Number(isTicketResolved(b));
+    if (resolvedDiff !== 0) return resolvedDiff;
+
+    const priorityDiff = getPriorityRank(a.priority) - getPriorityRank(b.priority);
+    if (priorityDiff !== 0) return priorityDiff;
+
+    const aTime = a.time_created ? Date.parse(a.time_created) : 0;
+    const bTime = b.time_created ? Date.parse(b.time_created) : 0;
+    if (!Number.isNaN(aTime) && !Number.isNaN(bTime) && aTime !== bTime) {
+      return bTime - aTime;
     }
 
-    if (activeTab === "assigned") {
-      return tickets.filter((ticket) => ticket.assigned_admin === currentUserId);
-    }
-
-    return tickets.filter((ticket) => ticket.user_id === currentUserId);
-  }, [tickets, role, currentUserId, activeTab]);
+    return b.id - a.id;
+  });
+}, [tickets, role, currentUserId, activeTab]);
 
   return (
     <div>
