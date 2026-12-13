@@ -14,6 +14,10 @@ import (
 	"fdns-backend/internal/dnsserver"
 )
 
+// reloadInterval is how often the DNS records are reloaded in full, as a
+// backstop for change notifications the server missed.
+const reloadInterval = 30 * time.Second
+
 func main() {
 	// The standard DNS port (53) needs root, so development defaults to 1053.
 	port := os.Getenv("DNS_PORT")
@@ -35,9 +39,21 @@ func main() {
 	}
 	defer pool.Close()
 
-	// Every query reads the database, so hostnames added through the web
-	// backend resolve immediately.
-	handler := dnsserver.NewHandler(database.NewPostgresStore(pool))
+	// Queries are answered from an in-memory copy of the database's records.
+	// The database announces every change, so hostnames added through the web
+	// backend resolve right away, and the copy keeps answering if the database
+	// goes down.
+	loadCtx, cancelLoad := context.WithTimeout(context.Background(), 10*time.Second)
+	cache, err := dnsserver.NewCache(loadCtx, database.NewPostgresStore(pool))
+	cancelLoad()
+	if err != nil {
+		log.Fatalf("loading DNS records failed: %v", err)
+	}
+	syncCtx, stopSync := context.WithCancel(context.Background())
+	defer stopSync()
+	go cache.Sync(syncCtx, reloadInterval)
+
+	handler := dnsserver.NewHandler(cache)
 
 	// DNS is served over UDP, with TCP as the fallback clients use for large
 	// replies, so listen on both.

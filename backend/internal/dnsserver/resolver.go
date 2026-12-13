@@ -10,8 +10,7 @@ import (
 // is always passed in normalized form (see normalize). found is false when the
 // hostname is not registered.
 //
-// The DNS server uses database.PostgresStore, so records added through the web
-// backend resolve as soon as they are saved.
+// The DNS server uses Cache, an in-memory copy of the records in the database.
 type Resolver interface {
 	LookupIPv4(ctx context.Context, hostname string) (addr netip.Addr, found bool, err error)
 }

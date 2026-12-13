@@ -73,8 +73,11 @@ forwarded to 1053 on the host, which takes administrator rights.
    | `DNS_PORT` | `1053` (the standard port, 53, needs root) |
    | `DATABASE_URL` | `postgres://fdns:development@localhost:5432/fdns` |
 
-   It reads the same database as the backend on every query, so a hostname
-   added through the UI or `POST /api/devices` resolves immediately. Unknown
+   It answers from an in-memory copy of the hostname records in the backend's
+   database. The database notifies it of every change, so a hostname added
+   through the UI or `POST /api/devices` resolves right away, and it keeps
+   answering from the copy if the database goes down. It also reloads every
+   record every 30 seconds in case a notification was missed. Unknown
    hostnames get `NXDOMAIN`. Query it with `dig`:
 
    ```bash
@@ -82,6 +85,11 @@ forwarded to 1053 on the host, which takes administrator rights.
    ```
 
    Run its tests with `go test ./internal/dnsserver`.
+
+   The notifications come from triggers at the end of `database/schema.sql`.
+   A database created before they were added does not have them, so changes
+   take up to 30 seconds to resolve there. Recreate it (`docker compose down
+   -v`) or run those trigger statements against it.
 
 ## API
 

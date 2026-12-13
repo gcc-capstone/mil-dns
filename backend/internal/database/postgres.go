@@ -264,28 +264,64 @@ const defaultUserID = 1
 
 // ---------- DNS Methods ----------
 
-// LookupIPv4 returns the IPv4 address of the device a hostname is registered
-// to, for the DNS server. hostname must be lower case with no trailing dot;
-// found is false when no device has that hostname.
-func (s *PostgresStore) LookupIPv4(ctx context.Context, hostname string) (addr netip.Addr, found bool, err error) {
-	var ip string
-	err = s.pool.QueryRow(ctx, `
-		SELECT host(d.ipaddr_v4)
+// dnsRecordsChannel is the NOTIFY channel that the triggers in
+// database/schema.sql signal whenever a hostname or its address changes.
+const dnsRecordsChannel = "fdns_dns_records"
+
+// DNSRecords returns every registered hostname with the IPv4 address of its
+// device, for the DNS server's in-memory copy.
+func (s *PostgresStore) DNSRecords(ctx context.Context) ([]models.DNSRecord, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT dn.hostname, host(d.ipaddr_v4)
 		FROM domain_name AS dn
 		JOIN device AS d ON d.id = dn.device_id
-		WHERE lower(dn.hostname) = $1`, hostname,
-	).Scan(&ip)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return netip.Addr{}, false, nil
-	}
+		ORDER BY dn.hostname`)
 	if err != nil {
-		return netip.Addr{}, false, err
+		return nil, err
 	}
-	addr, err = netip.ParseAddr(ip)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.DNSRecord, error) {
+		var hostname, ip string
+		if err := row.Scan(&hostname, &ip); err != nil {
+			return models.DNSRecord{}, err
+		}
+		addr, err := netip.ParseAddr(ip)
+		if err != nil {
+			return models.DNSRecord{}, fmt.Errorf("parse address of %q: %w", hostname, err)
+		}
+		return models.DNSRecord{Hostname: hostname, IPv4: addr}, nil
+	})
+}
+
+// ListenForDNSRecordChanges blocks until ctx is done or the database
+// connection breaks. It calls changed once it is listening, and again each
+// time a transaction that changed the DNS records commits.
+func (s *PostgresStore) ListenForDNSRecordChanges(ctx context.Context, changed func()) error {
+	acquireCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	conn, err := s.pool.Acquire(acquireCtx)
+	cancel()
 	if err != nil {
-		return netip.Addr{}, false, fmt.Errorf("parse address of %q: %w", hostname, err)
+		return fmt.Errorf("acquire connection: %w", err)
 	}
-	return addr, true, nil
+	// The connection stays subscribed for as long as it is open, so close it
+	// instead of handing it back to the pool for other queries to reuse.
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = conn.Hijack().Close(closeCtx)
+	}()
+
+	if _, err := conn.Exec(ctx, "LISTEN "+dnsRecordsChannel); err != nil {
+		return fmt.Errorf("listen on %s: %w", dnsRecordsChannel, err)
+	}
+	// Changes made before the LISTEN took effect were not announced to us.
+	changed()
+
+	for {
+		if _, err := conn.Conn().WaitForNotification(ctx); err != nil {
+			return fmt.Errorf("wait for notification: %w", err)
+		}
+		changed()
+	}
 }
 
 // ---------- Helper Functions ----------
