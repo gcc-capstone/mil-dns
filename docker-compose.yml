@@ -43,8 +43,10 @@ services:
     environment:
       DATABASE_URL: postgres://fdns:development@db:5432/fdns
     ports:
-      - "127.0.0.1:1053:1053/udp"
-      - "127.0.0.1:1053:1053/tcp"
+      # Only this machine can query the server by default. Start with
+      # DNS_BIND=0.0.0.0 to let other devices on the network query it too.
+      - "${DNS_BIND:-127.0.0.1}:1053:1053/udp"
+      - "${DNS_BIND:-127.0.0.1}:1053:1053/tcp"
     depends_on:
       db:
         condition: service_healthy

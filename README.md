@@ -17,6 +17,18 @@ localhost:5432 and the DNS server on localhost:1053 (UDP and TCP). The schema
 and sample data load automatically the first time the database volume is
 created. Re-run with `--build` after code changes.
 
+By default only this machine can reach the DNS server. To let other devices
+on the network query it, start it bound to every interface:
+
+```bash
+DNS_BIND=0.0.0.0 docker compose up --build -d
+dig @<this machine's IP> -p 1053 +short drone1.frontline.local   # from another device
+```
+
+It still listens on port 1053. Phones and laptops can only be pointed at a DNS
+server on port 53, so using it as a device's DNS server also needs port 53
+forwarded to 1053 on the host, which takes administrator rights.
+
 ## Running without Docker
 
 1. **Database** — install PostgreSQL and load the schema as described in
