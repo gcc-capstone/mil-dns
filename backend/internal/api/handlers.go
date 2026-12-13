@@ -38,6 +38,9 @@ func (s *Server) Routes() http.Handler {
 	// Add a new ticket
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 
+	// Resolve a ticket
+    mux.HandleFunc("PATCH /api/tickets/{id}/resolve", s.handleResolveTicket)
+
 	return WithCORS(WithLogging(mux))
 }
 
@@ -193,6 +196,37 @@ func (s *Server) handleCreateTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleResolveTicket(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "Invalid ticket ID")
+		return
+	}
+
+	var req models.ResolveTicketRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if strings.TrimSpace(req.ResolutionNote) == "" {
+		writeError(w, http.StatusBadRequest, "resolution_note is required")
+		return
+	}
+
+	updated, err := s.database.ResolveTicket(r.Context(), id, req)
+	if err != nil {
+		if errors.Is(err, database.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "Ticket not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "failed to resolve ticket")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, updated)
 }
 
 // Helper functions

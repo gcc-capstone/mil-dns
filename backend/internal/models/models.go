@@ -168,3 +168,8 @@ type CreateTicketRequest struct {
 	UserID      *int       `json:"user_id,omitempty"` // Optional until auth is added
 	AssignedAdmin *int     `json:"assigned_admin,omitempty"`
 }
+
+type ResolveTicketRequest struct {
+	ResolutionNote string     `json:"resolution_note"`
+	TimeResolved   *time.Time `json:"time_resolved,omitempty"`
+}

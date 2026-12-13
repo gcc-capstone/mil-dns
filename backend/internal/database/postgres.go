@@ -258,6 +258,47 @@ func (s *PostgresStore) CreateTicket(ctx context.Context, req models.CreateTicke
 	return s.GetTicketByID(ctx, id)
 }
 
+// ResolveTicket updates resolution_note and time_resolved for a ticket and returns the updated record.
+func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.ResolveTicketRequest) (models.Ticket, error) {
+	resolvedAt := time.Now().UTC()
+	if req.TimeResolved != nil {
+		resolvedAt = *req.TimeResolved
+	}
+
+	const query = `
+		UPDATE ticket
+		SET resolution_note = $1,
+		    time_resolved = $2
+		WHERE id = $3
+		RETURNING id, user_id, device_id, assigned_admin, title, ticket_type, priority,
+		          description, deadline, time_created, resolution_note, time_resolved
+	`
+
+	var ticket models.Ticket
+	err := s.pool.QueryRow(ctx, query, strings.TrimSpace(req.ResolutionNote), resolvedAt, id).Scan(
+		&ticket.ID,
+		&ticket.UserID,
+		&ticket.DeviceID,
+		&ticket.AssignedAdmin,
+		&ticket.Title,
+		&ticket.TicketType,
+		&ticket.Priority,
+		&ticket.Description,
+		&ticket.Deadline,
+		&ticket.TimeCreated,
+		&ticket.ResolutionNote,
+		&ticket.TimeResolved,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.Ticket{}, ErrNotFound
+		}
+		return models.Ticket{}, mapPgError(err)
+	}
+
+	return ticket, nil
+}
+
 // defaultUserID owns tickets created without a user_id until auth is added.
 const defaultUserID = 1
 
