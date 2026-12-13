@@ -10,6 +10,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"fdns-backend/internal/database"
 	"fdns-backend/internal/dnsserver"
 )
 
@@ -20,7 +21,23 @@ func main() {
 		port = "1053"
 	}
 
-	handler := dnsserver.NewHandler(dnsserver.HardcodedRecords)
+	// Defaults to the local development database described in database/README.md
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = "postgres://fdns:development@localhost:5432/fdns"
+	}
+
+	connectCtx, cancelConnect := context.WithTimeout(context.Background(), 10*time.Second)
+	pool, err := database.Connect(connectCtx, dbURL)
+	cancelConnect()
+	if err != nil {
+		log.Fatalf("database connection failed: %v", err)
+	}
+	defer pool.Close()
+
+	// Every query reads the database, so hostnames added through the web
+	// backend resolve immediately.
+	handler := dnsserver.NewHandler(database.NewPostgresStore(pool))
 
 	// DNS is served over UDP, with TCP as the fallback clients use for large
 	// replies, so listen on both.

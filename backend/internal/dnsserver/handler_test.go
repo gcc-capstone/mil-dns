@@ -10,6 +10,21 @@ import (
 	"github.com/miekg/dns"
 )
 
+// staticResolver is a fixed hostname -> IPv4 table standing in for the database.
+type staticResolver map[string]netip.Addr
+
+func (s staticResolver) LookupIPv4(_ context.Context, hostname string) (netip.Addr, bool, error) {
+	addr, found := s[hostname]
+	return addr, found, nil
+}
+
+// testRecords mirror the sample devices in database/seed.sql.
+var testRecords = staticResolver{
+	"drone1.frontline.local":  netip.MustParseAddr("192.168.1.10"),
+	"jphone.frontline.local":  netip.MustParseAddr("192.168.1.20"),
+	"claptop.frontline.local": netip.MustParseAddr("192.168.1.30"),
+}
+
 // startServer runs a Handler on a free localhost port and returns its address.
 func startServer(t *testing.T, network string, resolver Resolver) string {
 	t.Helper()
@@ -57,12 +72,12 @@ func query(t *testing.T, network, addr, name string, qtype uint16) *dns.Msg {
 	return reply
 }
 
-func TestHardcodedRecordsResolve(t *testing.T) {
+func TestRegisteredHostnamesResolve(t *testing.T) {
 	for _, network := range []string{"udp", "tcp"} {
 		t.Run(network, func(t *testing.T) {
-			addr := startServer(t, network, HardcodedRecords)
+			addr := startServer(t, network, testRecords)
 
-			for hostname, want := range HardcodedRecords {
+			for hostname, want := range testRecords {
 				reply := query(t, network, addr, hostname+".", dns.TypeA)
 
 				if reply.Rcode != dns.RcodeSuccess {
@@ -90,7 +105,7 @@ func TestHardcodedRecordsResolve(t *testing.T) {
 }
 
 func TestLookupIsCaseInsensitive(t *testing.T) {
-	addr := startServer(t, "udp", HardcodedRecords)
+	addr := startServer(t, "udp", testRecords)
 
 	reply := query(t, "udp", addr, "DRONE1.Frontline.LOCAL.", dns.TypeA)
 
@@ -104,7 +119,7 @@ func TestLookupIsCaseInsensitive(t *testing.T) {
 }
 
 func TestUnknownHostnameIsNXDOMAIN(t *testing.T) {
-	addr := startServer(t, "udp", HardcodedRecords)
+	addr := startServer(t, "udp", testRecords)
 
 	reply := query(t, "udp", addr, "nosuchhost.frontline.local.", dns.TypeA)
 
@@ -117,7 +132,7 @@ func TestUnknownHostnameIsNXDOMAIN(t *testing.T) {
 }
 
 func TestKnownHostnameOtherTypeIsEmptyNOERROR(t *testing.T) {
-	addr := startServer(t, "udp", HardcodedRecords)
+	addr := startServer(t, "udp", testRecords)
 
 	reply := query(t, "udp", addr, "drone1.frontline.local.", dns.TypeAAAA)
 

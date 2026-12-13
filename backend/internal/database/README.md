@@ -20,7 +20,7 @@ Cole you can fill this in if you want
 | File | Responsibility |
 | :--- | :--- |
 | `database.go` | Defines the `Database` interface contract consumed by `internal/api` and domain sentinel errors (`ErrNotFound`, `ErrDuplicateDomain`, `ErrDuplicateIP`, `ErrInvalidRef`). |
-| `postgres.go` | Implements `Database` using `pgxpool.Pool`, manages database startup pings (`Connect`), wraps multi-table writes in transactions, and maps PostgreSQL error codes. |
+| `postgres.go` | Implements `Database` using `pgxpool.Pool`, manages database startup pings (`Connect`), wraps multi-table writes in transactions, and maps PostgreSQL error codes. Also implements `LookupIPv4`, the hostname lookup the DNS server (`cmd/dns`) uses. |
 
 ## Architecture & Conventions
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -260,6 +261,32 @@ func (s *PostgresStore) CreateTicket(ctx context.Context, req models.CreateTicke
 
 // defaultUserID owns tickets created without a user_id until auth is added.
 const defaultUserID = 1
+
+// ---------- DNS Methods ----------
+
+// LookupIPv4 returns the IPv4 address of the device a hostname is registered
+// to, for the DNS server. hostname must be lower case with no trailing dot;
+// found is false when no device has that hostname.
+func (s *PostgresStore) LookupIPv4(ctx context.Context, hostname string) (addr netip.Addr, found bool, err error) {
+	var ip string
+	err = s.pool.QueryRow(ctx, `
+		SELECT host(d.ipaddr_v4)
+		FROM domain_name AS dn
+		JOIN device AS d ON d.id = dn.device_id
+		WHERE lower(dn.hostname) = $1`, hostname,
+	).Scan(&ip)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return netip.Addr{}, false, nil
+	}
+	if err != nil {
+		return netip.Addr{}, false, err
+	}
+	addr, err = netip.ParseAddr(ip)
+	if err != nil {
+		return netip.Addr{}, false, fmt.Errorf("parse address of %q: %w", hostname, err)
+	}
+	return addr, true, nil
+}
 
 // ---------- Helper Functions ----------
 // mapPgError translates PostgreSQL SQLSTATE error codes (unique and foreign-key violations) into sentinel errors.

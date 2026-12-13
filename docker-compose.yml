@@ -1,6 +1,7 @@
 # Local development stack: `docker compose up --build`
 #   UI       http://localhost:5173  (also serves the API under /api)
 #   API      http://localhost:8080  (direct, e.g. for curl)
+#   DNS      localhost:1053 udp+tcp (dig @127.0.0.1 -p 1053 <hostname>)
 #   Postgres localhost:5432 (fdns / development)
 #
 # schema.sql and seed.sql only run when the database volume is first created.
@@ -32,6 +33,18 @@ services:
       DATABASE_URL: postgres://fdns:development@db:5432/fdns
     ports:
       - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  dns:
+    build: ./backend
+    entrypoint: ["/fdns-dns"]
+    environment:
+      DATABASE_URL: postgres://fdns:development@db:5432/fdns
+    ports:
+      - "127.0.0.1:1053:1053/udp"
+      - "127.0.0.1:1053:1053/tcp"
     depends_on:
       db:
         condition: service_healthy
