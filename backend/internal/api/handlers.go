@@ -44,6 +44,9 @@ func (s *Server) Routes() http.Handler {
 	// Get a list of engineers
 	mux.HandleFunc("GET /api/engineers", s.handleGetEngineers)
 
+	// Get a list of users
+	mux.HandleFunc("GET /api/users", s.handleGetUsers)
+
 	return WithCORS(WithLogging(mux))
 }
 
@@ -239,6 +242,15 @@ func (s *Server) handleGetEngineers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, engineers)
+}
+
+func (s *Server) handleGetUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := s.database.GetUsers(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, users)
 }
 
 // Helper functions

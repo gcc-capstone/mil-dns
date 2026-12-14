@@ -27,4 +27,5 @@ type Database interface {
 	ResolveTicket(ctx context.Context, id int, req models.ResolveTicketRequest) (models.Ticket, error)
 
 	GetEngineers(ctx context.Context) ([]models.NetworkEngineer, error)
+	GetUsers(ctx context.Context) ([]models.User, error)
 }

@@ -319,6 +319,10 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 		resolvedAt = *req.TimeResolved
 	}
 
+	// Resolving a device's last open ticket puts the device back to 'online',
+	// undoing the 'online - active ticket' status that CreateTicket set. The
+	// device update cannot see the ticket update made in the same statement,
+	// so it excludes the ticket being resolved by ID.
 	const query = `
 		WITH updated AS (
 			UPDATE ticket
@@ -326,6 +330,18 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 			    time_resolved = $2
 			WHERE id = $3
 			RETURNING *
+		), device_cleared AS (
+			UPDATE device AS d
+			SET status = 'online'
+			FROM updated AS u
+			WHERE d.id = u.device_id
+			  AND d.status = 'online - active ticket'
+			  AND NOT EXISTS (
+			      SELECT 1 FROM ticket AS other
+			      WHERE other.device_id = d.id
+			        AND other.id <> u.id
+			        AND other.time_resolved IS NULL
+			  )
 		)
 		SELECT u.id, u.user_id, u.device_id, ne.name, COALESCE(u.title, ''),
 		       COALESCE(u.ticket_type::text, ''), COALESCE(u.priority::text, ''),
@@ -382,6 +398,29 @@ func (s *PostgresStore) GetEngineers(ctx context.Context) ([]models.NetworkEngin
 	return engineers, rows.Err()
 }
 
+// GetUsers returns every user ordered by ID, so the first entry is the user
+// that owns tickets created without a user_id.
+func (s *PostgresStore) GetUsers(ctx context.Context) ([]models.User, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, COALESCE(dodid, 0), COALESCE(name, ''), COALESCE(grade::text, '')
+		FROM "user"
+		ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	users, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.User, error) {
+		var u models.User
+		err := row.Scan(&u.ID, &u.DODID, &u.Name, &u.Grade)
+		return u, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if users == nil {
+		return []models.User{}, nil
+	}
+	return users, nil
+}
 
 // defaultUserID owns tickets created without a user_id until auth is added.
 const defaultUserID = 1
