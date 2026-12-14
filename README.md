@@ -91,13 +91,41 @@ forwarded to 1053 on the host, which takes administrator rights.
    take up to 30 seconds to resolve there. Recreate it (`docker compose down
    -v`) or run those trigger statements against it.
 
+## Using the UI
+
+There is no sign-in yet. The switcher at the bottom of the sidebar picks which
+user the app is viewed as, and the choice is remembered in the browser:
+
+- A **Soldier** (a row of the `user` table) browses devices, opens tickets and
+  follows their own tickets. Soldiers ask for a new device through a ticket.
+- An **S6 engineer** (a row of the `network_engineer` table) adds devices
+  directly, sees every ticket and resolves them.
+
+The switcher only changes what the UI shows. The API does not check who is
+calling it.
+
+| Screen | Path | What it does |
+|---|---|---|
+| Devices | `/` | Search and filter devices; select one to see its record, connections and open tickets |
+| Add device | `/devices/new` | Pair a hostname with an IPv4 address (S6) |
+| Tickets | `/tickets`, `/tickets/new`, `/tickets/{id}` | Open, follow and resolve tickets |
+| Topology | `/topology` | Map of devices, drawn from each device's upstream hostname |
+| Import & export | `/import-export` | Move device records to and from Excel (`.xlsx`) |
+
+The frontend code is in `frontend/src`: `screens/` has one component per
+screen, `components/` the shared pieces, `index.css` the design system and
+`api.ts` the API client. Check it with `npm run build` in `frontend/`.
+
 ## API
 
 | Route | Description |
 |---|---|
-| `GET /api/devices` | List devices with their domain name and assigned engineers |
+| `GET /api/devices` | List devices with their domain name and assigned user |
 | `GET /api/devices/{id}` | Get one device |
 | `POST /api/devices` | Create a device and its domain name |
 | `GET /api/tickets` | List tickets, newest first |
 | `GET /api/tickets/{id}` | Get one ticket |
 | `POST /api/tickets` | Create a ticket |
+| `PATCH /api/tickets/{id}/resolve` | Resolve a ticket with a resolution note |
+| `GET /api/users` | List users |
+| `GET /api/engineers` | List S6 network engineers |
