@@ -41,6 +41,9 @@ func (s *Server) Routes() http.Handler {
 	// Resolve a ticket
     mux.HandleFunc("PATCH /api/tickets/{id}/resolve", s.handleResolveTicket)
 
+	// Get a list of engineers
+	mux.HandleFunc("GET /api/engineers", s.handleGetEngineers)
+
 	return WithCORS(WithLogging(mux))
 }
 
@@ -227,6 +230,15 @@ func (s *Server) handleResolveTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleGetEngineers(w http.ResponseWriter, r *http.Request) {
+	engineers, err := s.database.GetEngineers(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, engineers)
 }
 
 // Helper functions

@@ -45,12 +45,13 @@ const selectDevice = `
 	SELECT d.id, COALESCE(d.device_name, ''), host(d.ipaddr_v4), host(d.ipaddr_v6),
 	       COALESCE(d.status::text, ''), COALESCE(d.device_type::text, ''), d.location,
 	       COALESCE(dn.hostname, ''), dn.upstream_domain,
-	       ARRAY(
+	       (
 	           SELECT u.name
 	           FROM device_user_assignment AS a
 	           JOIN "user" AS u ON u.id = a.user_assigned
 	           WHERE a.device_assigned = d.id AND u.name IS NOT NULL
 	           ORDER BY u.id
+	           LIMIT 1
 	       )
 	FROM device AS d
 	LEFT JOIN domain_name AS dn ON dn.device_id = d.id`
@@ -80,7 +81,7 @@ func scanDevice(row pgx.Row) (models.DeviceRecord, error) {
 	err := row.Scan(
 		&device.ID, &device.DeviceName, &device.IPv4, &device.IPv6,
 		&device.Status, &device.DeviceType, &device.Location,
-		&device.DomainName, &device.UpstreamDomain, &device.AssignedEngineers,
+		&device.DomainName, &device.UpstreamDomain, &device.AssignedEngineer,
 	)
 	return device, err
 }
@@ -130,7 +131,7 @@ func (s *PostgresStore) CreateDevice(ctx context.Context, req models.CreateDevic
 		return models.DeviceRecord{}, mapPgError(err)
 	}
 
-	if err := assignEngineers(ctx, tx, id, req.AssignedEngineers); err != nil {
+	if err := assignEngineers(ctx, tx, id, req.AssignedEngineer); err != nil {
 		return models.DeviceRecord{}, err
 	}
 
@@ -140,9 +141,14 @@ func (s *PostgresStore) CreateDevice(ctx context.Context, req models.CreateDevic
 	return s.GetDeviceByID(ctx, id)
 }
 
-// assignEngineers links a device to existing users by name. Any name without a
+// assignEngineers links a device to an existing user by name. Any name without a
 // matching user row fails the whole request with ErrInvalidRef.
-func assignEngineers(ctx context.Context, tx pgx.Tx, deviceID int, names []string) error {
+func assignEngineers(ctx context.Context, tx pgx.Tx, deviceID int, assignedEngineer *string) error {
+	var names []string
+	if assignedEngineer != nil {
+		names = []string{*assignedEngineer}
+	}
+
 	cleaned := make([]string, 0, len(names))
 	for _, name := range names {
 		if name = strings.TrimSpace(name); name != "" {
@@ -175,27 +181,32 @@ func assignEngineers(ctx context.Context, tx pgx.Tx, deviceID int, names []strin
 }
 
 // ---------- Ticket Methods ----------
-
 const selectTicket = `
-	SELECT id, user_id, device_id, assigned_admin, COALESCE(title, ''),
-	       COALESCE(ticket_type::text, ''), COALESCE(priority::text, ''),
-	       COALESCE(description, ''), deadline, time_created, resolution_note, time_resolved
-	FROM ticket`
+	SELECT t.id, t.user_id, t.device_id, ne.name, COALESCE(t.title, ''),
+	       COALESCE(t.ticket_type::text, ''), COALESCE(t.priority::text, ''),
+	       COALESCE(t.description, ''), t.deadline, t.time_created, t.resolution_note, t.time_resolved
+	FROM ticket AS t
+	LEFT JOIN network_engineer AS ne ON ne.id = t.assigned_engineer`
 
-// GetTickets returns tickets ordered by creation time, newest first.
 func (s *PostgresStore) GetTickets(ctx context.Context) ([]models.Ticket, error) {
-	rows, err := s.pool.Query(ctx, selectTicket+` ORDER BY time_created DESC NULLS LAST, id DESC`)
+	rows, err := s.pool.Query(ctx, selectTicket+` ORDER BY t.time_created DESC NULLS LAST, t.id DESC`)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Ticket, error) {
+	tickets, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Ticket, error) {
 		return scanTicket(row)
 	})
+	if err != nil {
+		return nil, err
+	}
+	if tickets == nil {
+		return []models.Ticket{}, nil
+	}
+	return tickets, nil
 }
 
-// GetTicketByID returns ErrNotFound when no ticket has the given ID.
 func (s *PostgresStore) GetTicketByID(ctx context.Context, id int) (models.Ticket, error) {
-	ticket, err := scanTicket(s.pool.QueryRow(ctx, selectTicket+` WHERE id = $1`, id))
+	ticket, err := scanTicket(s.pool.QueryRow(ctx, selectTicket+` WHERE t.id = $1`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.Ticket{}, ErrNotFound
 	}
@@ -206,7 +217,7 @@ func scanTicket(row pgx.Row) (models.Ticket, error) {
 	var ticket models.Ticket
 	var created *time.Time
 	err := row.Scan(
-		&ticket.ID, &ticket.UserID, &ticket.DeviceID, &ticket.AssignedAdmin, &ticket.Title,
+		&ticket.ID, &ticket.UserID, &ticket.DeviceID, &ticket.AssignedEngineer, &ticket.Title,
 		&ticket.TicketType, &ticket.Priority, &ticket.Description, &ticket.Deadline,
 		&created, &ticket.ResolutionNote, &ticket.TimeResolved,
 	)
@@ -216,46 +227,88 @@ func scanTicket(row pgx.Row) (models.Ticket, error) {
 	return ticket, err
 }
 
-// CreateTicket inserts a new ticket and updates any linked 'online' device to 'online - active ticket' in a transaction.
 func (s *PostgresStore) CreateTicket(ctx context.Context, req models.CreateTicketRequest) (models.Ticket, error) {
-	// Until auth exists, tickets without a user_id belong to the dev user (see README).
-	userID := defaultUserID
-	if req.UserID != nil {
-		userID = *req.UserID
-	}
-
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return models.Ticket{}, err
 	}
 	defer tx.Rollback(ctx)
 
-	var id int
-	err = tx.QueryRow(ctx, `
-		INSERT INTO ticket (user_id, device_id, title, ticket_type, priority, description, deadline)
-		VALUES ($1, $2, $3, $4::ticket_type, $5::priority, $6, $7)
-		RETURNING id`,
-		userID, req.DeviceID, req.Title, string(req.TicketType), string(req.Priority),
-		req.Description, req.Deadline,
-	).Scan(&id)
+	userID := 1
+	if req.UserID != nil {
+		userID = *req.UserID
+	}
+
+	var assignedEngineerID *int
+	var assignedEngineerName *string
+	if req.AssignedEngineer != nil && strings.TrimSpace(*req.AssignedEngineer) != "" {
+		var id int
+		var name string
+		err := tx.QueryRow(
+			ctx,
+			`SELECT id, name FROM network_engineer WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+			strings.TrimSpace(*req.AssignedEngineer),
+		).Scan(&id, &name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.Ticket{}, ErrInvalidRef
+		}
+		if err != nil {
+			return models.Ticket{}, err
+		}
+		assignedEngineerID = &id
+		assignedEngineerName = &name
+	}
+
+	const insertTicket = `
+		INSERT INTO ticket (
+			user_id, device_id, assigned_engineer,
+			title, ticket_type, priority, description, deadline
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING
+			id, user_id, device_id,
+			title, ticket_type::text, priority::text, description,
+			deadline, time_created, resolution_note, time_resolved
+	`
+
+	var t models.Ticket
+	err = tx.QueryRow(
+		ctx,
+		insertTicket,
+		userID,
+		req.DeviceID,
+		assignedEngineerID,
+		strings.TrimSpace(req.Title),
+		req.TicketType,
+		req.Priority,
+		strings.TrimSpace(req.Description),
+		req.Deadline,
+	).Scan(
+		&t.ID, &t.UserID, &t.DeviceID,
+		&t.Title, &t.TicketType, &t.Priority, &t.Description,
+		&t.Deadline, &t.TimeCreated, &t.ResolutionNote, &t.TimeResolved,
+	)
 	if err != nil {
 		return models.Ticket{}, mapPgError(err)
 	}
+	t.AssignedEngineer = assignedEngineerName
 
 	if req.DeviceID != nil {
-		_, err = tx.Exec(ctx,
-			`UPDATE device SET status = $1::status WHERE id = $2 AND status = $3::status`,
-			string(models.StatusOnlineActiveTicket), *req.DeviceID, string(models.StatusOnline),
-		)
-		if err != nil {
-			return models.Ticket{}, mapPgError(err)
+		const updateDevice = `
+			UPDATE device
+			SET status = 'online - active ticket'
+			WHERE id = $1 AND status = 'online'
+		`
+		if _, err := tx.Exec(ctx, updateDevice, *req.DeviceID); err != nil {
+			return models.Ticket{}, err
 		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return models.Ticket{}, mapPgError(err)
+		return models.Ticket{}, err
 	}
-	return s.GetTicketByID(ctx, id)
+
+	return t, nil
 }
 
 // ResolveTicket updates resolution_note and time_resolved for a ticket and returns the updated record.
@@ -266,20 +319,25 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 	}
 
 	const query = `
-		UPDATE ticket
-		SET resolution_note = $1,
-		    time_resolved = $2
-		WHERE id = $3
-		RETURNING id, user_id, device_id, assigned_admin, title, ticket_type, priority,
-		          description, deadline, time_created, resolution_note, time_resolved
+		WITH updated AS (
+			UPDATE ticket
+			SET resolution_note = $1,
+			    time_resolved = $2
+			WHERE id = $3
+			RETURNING *
+		)
+		SELECT u.id, u.user_id, u.device_id, ne.name, COALESCE(u.title, ''),
+		       COALESCE(u.ticket_type::text, ''), COALESCE(u.priority::text, ''),
+		       COALESCE(u.description, ''), u.deadline, u.time_created, u.resolution_note, u.time_resolved
+		FROM updated AS u
+		LEFT JOIN network_engineer AS ne ON ne.id = u.assigned_engineer
 	`
-
 	var ticket models.Ticket
 	err := s.pool.QueryRow(ctx, query, strings.TrimSpace(req.ResolutionNote), resolvedAt, id).Scan(
 		&ticket.ID,
 		&ticket.UserID,
 		&ticket.DeviceID,
-		&ticket.AssignedAdmin,
+		&ticket.AssignedEngineer,
 		&ticket.Title,
 		&ticket.TicketType,
 		&ticket.Priority,
@@ -298,6 +356,31 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 
 	return ticket, nil
 }
+
+func (s *PostgresStore) GetEngineers(ctx context.Context) ([]models.NetworkEngineer, error) {
+	const query = `
+		SELECT id, dodid, name, grade::text
+		FROM network_engineer
+		ORDER BY name ASC
+	`
+
+	rows, err := s.pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	engineers := make([]models.NetworkEngineer, 0)
+	for rows.Next() {
+		var e models.NetworkEngineer
+		if err := rows.Scan(&e.ID, &e.DODID, &e.Name, &e.Grade); err != nil {
+			return nil, err
+		}
+		engineers = append(engineers, e)
+	}
+	return engineers, rows.Err()
+}
+
 
 // defaultUserID owns tickets created without a user_id until auth is added.
 const defaultUserID = 1

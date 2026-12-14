@@ -3,7 +3,7 @@ CREATE TYPE grade AS ENUM (
     'E6', 'E7', 'E8', 'E9',
     'O1', 'O2', 'O3', 'O4', 'O5',
     'O6', 'O7', 'O8', 'O9', 'O10',
-    'WO1', 'WO2', 'WO3', 'WO4', 'WO5'
+    'WO1', 'WO2', 'WO3', 'WO4', 'WO5', 'S6'
 );
 
 CREATE TYPE status AS ENUM (
@@ -39,7 +39,7 @@ CREATE TABLE "user" (
     grade grade
 );
 
-CREATE TABLE network_admin (
+CREATE TABLE network_engineer (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR,
     dodid BIGINT UNIQUE,
@@ -64,7 +64,7 @@ CREATE TABLE ticket (
 
     user_id INTEGER NOT NULL REFERENCES "user"(id),
     device_id INTEGER REFERENCES device(id),
-    assigned_admin INTEGER REFERENCES network_admin(id),
+    assigned_engineer INTEGER REFERENCES network_engineer(id),
 
     title VARCHAR,
     ticket_type ticket_type,
