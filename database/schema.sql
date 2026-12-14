@@ -32,18 +32,15 @@ CREATE TYPE priority AS ENUM (
 );
 
 
+CREATE TYPE user_type AS ENUM ('soldier', 's6');
+
 CREATE TABLE "user" (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR,
     dodid BIGINT UNIQUE,
-    grade grade
-);
-
-CREATE TABLE network_engineer (
-    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name VARCHAR,
-    dodid BIGINT UNIQUE,
-    grade grade
+    grade grade,
+    user_type user_type NOT NULL DEFAULT 'soldier',
+    UNIQUE (id, user_type)
 );
 
 CREATE TABLE device (
@@ -64,7 +61,10 @@ CREATE TABLE ticket (
 
     user_id INTEGER NOT NULL REFERENCES "user"(id),
     device_id INTEGER REFERENCES device(id),
-    assigned_engineer INTEGER REFERENCES network_engineer(id),
+    assigned_engineer INTEGER,
+    -- A NULL assignment is allowed, but an assigned user must be S6.
+    engineer_type user_type GENERATED ALWAYS AS ('s6'::user_type) STORED,
+    FOREIGN KEY (assigned_engineer, engineer_type) REFERENCES "user"(id, user_type),
 
     title VARCHAR,
     ticket_type ticket_type,

@@ -8,6 +8,10 @@ INSERT INTO "user" (name, dodid, grade) VALUES
     ('Tim',  1000000001, 'E5'),
     ('Matt', 1000000002, 'E4');
 
+INSERT INTO "user" (name, dodid, grade, user_type) VALUES
+    ('Cole',   2000000001, 'S6', 's6'),
+    ('Isaiah', 2000000002, 'S6', 's6');
+
 INSERT INTO device (device_name, ipaddr_v4, status, device_type, location) VALUES
     ('drone1',        '192.168.1.10', 'online', 'drone',  'Field A'),
     ('James''s Phone', '192.168.1.20', 'online', 'phone',  'Field A'),
@@ -31,8 +35,3 @@ JOIN (VALUES
     ('192.168.1.30'::inet, 'Tim')
 ) AS assignments (ip, engineer) ON device.ipaddr_v4 = assignments.ip
 JOIN "user" ON "user".name = assignments.engineer;
-
-INSERT INTO network_engineer (name, dodid, grade) VALUES
-    ('Cole',     2000000001, 'S6'),
-    ('Isaiah',   2000000002, 'S6')
-ON CONFLICT (dodid) DO NOTHING;

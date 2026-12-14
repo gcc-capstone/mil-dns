@@ -23,6 +23,7 @@ enum grade {
   WO3
   WO4
   WO5
+  S6
 }
 
 enum status {
@@ -31,9 +32,9 @@ enum status {
   "online - active ticket"
 }
 
-enum assigned_enginneers {
-  // The names of admins would be added to this enum as they are given accounts
-  placeholder_name
+enum user_type {
+  soldier
+  s6
 }
 
 enum device_type {
@@ -55,21 +56,19 @@ enum priority {
   routine
 }
 
-TablePartial user_partial {
-  name varchar
-  // Is a DODID a better primary key / key
-  dodid integer [unique]
-  id integer [primary key]
-  grade grade
-}
-
 Table user {
-  ~user_partial
+  id integer [primary key, increment]
+  name varchar
+  dodid bigint [unique]
+  grade grade
+  user_type user_type [not null, default: 'soldier']
+
+  indexes {
+    (id, user_type) [unique]
+  }
 }
 
-Table network_admin {
-  ~user_partial
-}
+Ref: ticket.(assigned_engineer, engineer_type) > user.(id, user_type)
 
 Table ticket {
   id integer [primary key]
@@ -81,8 +80,8 @@ Table ticket {
   // a ticket can have 0 or 1 devices
   device_id integer [ref: ?>? device.id]
 
-  // an admin need not be assigned to a ticket; a ticket can have 0 or 1 assigned admins
-  assigned_admin integer [ref: ?>? network_admin.id]
+  assigned_engineer integer
+  engineer_type user_type [note: 'Generated constant s6']
 
   title varchar
   ticket_type ticket_type

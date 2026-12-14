@@ -2,6 +2,8 @@
 
 A DNS record and ticket manager: React frontend, Go backend, PostgreSQL database.
 
+Existing databases with separate user and engineer tables need the [one-time user migration](database/README.md#upgrading-from-separate-user-and-engineer-tables) before starting the updated API.
+
 ## Running with Docker
 
 ```bash

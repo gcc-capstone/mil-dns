@@ -187,7 +187,7 @@ const selectTicket = `
 	       COALESCE(t.ticket_type::text, ''), COALESCE(t.priority::text, ''),
 	       COALESCE(t.description, ''), t.deadline, t.time_created, t.resolution_note, t.time_resolved
 	FROM ticket AS t
-	LEFT JOIN network_engineer AS ne ON ne.id = t.assigned_engineer`
+	LEFT JOIN "user" AS ne ON ne.id = t.assigned_engineer`
 
 func (s *PostgresStore) GetTickets(ctx context.Context) ([]models.Ticket, error) {
 	rows, err := s.pool.Query(ctx, selectTicket+` ORDER BY t.time_created DESC NULLS LAST, t.id DESC`)
@@ -247,7 +247,8 @@ func (s *PostgresStore) CreateTicket(ctx context.Context, req models.CreateTicke
 		var name string
 		err := tx.QueryRow(
 			ctx,
-			`SELECT id, name FROM network_engineer WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+			`SELECT id, name FROM "user"
+			 WHERE user_type = 's6' AND LOWER(name) = LOWER($1) LIMIT 1`,
 			strings.TrimSpace(*req.AssignedEngineer),
 		).Scan(&id, &name)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -331,7 +332,7 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 		       COALESCE(u.ticket_type::text, ''), COALESCE(u.priority::text, ''),
 		       COALESCE(u.description, ''), u.deadline, u.time_created, u.resolution_note, u.time_resolved
 		FROM updated AS u
-		LEFT JOIN network_engineer AS ne ON ne.id = u.assigned_engineer
+		LEFT JOIN "user" AS ne ON ne.id = u.assigned_engineer
 	`
 	var ticket models.Ticket
 	err := s.pool.QueryRow(ctx, query, strings.TrimSpace(req.ResolutionNote), resolvedAt, id).Scan(
@@ -361,7 +362,8 @@ func (s *PostgresStore) ResolveTicket(ctx context.Context, id int, req models.Re
 func (s *PostgresStore) GetEngineers(ctx context.Context) ([]models.NetworkEngineer, error) {
 	const query = `
 		SELECT id, dodid, name, grade::text
-		FROM network_engineer
+		FROM "user"
+		WHERE user_type = 's6'
 		ORDER BY name ASC
 	`
 
