@@ -7,6 +7,7 @@ import { ImportExport } from "./screens/importExport";
 import { Tickets, type TicketRecord } from "./screens/tickets";
 import { CreateTicket } from "./screens/createTicket";
 import { ResolveTicket } from "./screens/resolveTicket";
+import Topology from "./screens/topology";
 import "./index.css";
 
 export type Page =
@@ -15,7 +16,8 @@ export type Page =
   | "importExport"
   | "tickets"
   | "createTicket"
-  | "resolveTicket";
+  | "resolveTicket"
+  | "topology";
 export type UserRole = "Soldier" | "S6";
 
 export function App() {
@@ -136,6 +138,12 @@ export function App() {
               handleNavigate("tickets");
             }}
           />
+        )}
+
+        
+        {page === "topology" && (
+          <Topology />
+          
         )}
       </main>
     </div>
