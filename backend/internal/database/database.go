@@ -24,4 +24,5 @@ type Database interface {
 	GetTickets(ctx context.Context) ([]models.Ticket, error)
 	GetTicketByID(ctx context.Context, id int) (models.Ticket, error)
 	CreateTicket(ctx context.Context, req models.CreateTicketRequest) (models.Ticket, error)
+	ResolveTicket(ctx context.Context, id int, req models.ResolveTicketRequest) (models.Ticket, error)
 }

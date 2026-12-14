@@ -4,10 +4,18 @@ import { TopBar } from "./screens/topBar";
 import { Dashboard } from "./screens/dashboard";
 import { AddDevice } from "./screens/addDevice";
 import { ImportExport } from "./screens/importExport";
-import { Tickets } from "./screens/tickets";
+import { Tickets, type TicketRecord } from "./screens/tickets";
+import { CreateTicket } from "./screens/createTicket";
+import { ResolveTicket } from "./screens/resolveTicket";
 import "./index.css";
 
-export type Page = "records" | "add" | "importExport" | "tickets";
+export type Page =
+  | "records"
+  | "add"
+  | "importExport"
+  | "tickets"
+  | "createTicket"
+  | "resolveTicket";
 export type UserRole = "Soldier" | "S6";
 
 export function App() {
@@ -17,6 +25,7 @@ export function App() {
   const [error, setError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
   const [role, setRole] = useState<UserRole>("Soldier");
+  const [selectedTicket, setSelectedTicket] = useState<TicketRecord | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,11 +54,28 @@ export function App() {
   }
 
   function handleNavigate(nextPage: Page) {
-    if (page === "tickets" && nextPage === "records") {
-      // A new ticket can change its device's status
+    if (
+      (page === "tickets" || page === "createTicket" || page === "resolveTicket") &&
+      nextPage === "records"
+    ) {
+      // Creating or resolving a ticket can change its device's status
       reloadRecords();
     }
     setPage(nextPage);
+  }
+
+  function handleRoleChange(nextRole: UserRole) {
+    setRole(nextRole);
+    if (nextRole !== "S6" && page === "resolveTicket") {
+      setSelectedTicket(null);
+      setPage("tickets");
+    }
+  }
+
+  function handleSelectTicket(ticket: TicketRecord) {
+    if (role !== "S6") return;
+    setSelectedTicket(ticket);
+    setPage("resolveTicket");
   }
 
   return (
@@ -58,7 +84,7 @@ export function App() {
         currentPage={page}
         onNavigate={handleNavigate}
         role={role}
-        onRoleChange={setRole}
+        onRoleChange={handleRoleChange}
       />
 
       <main className="app">
@@ -69,7 +95,7 @@ export function App() {
             error={error}
             onAddClick={() => handleNavigate("add")}
             onImportExportClick={() => handleNavigate("importExport")}
-            onTicketsClick={() => handleNavigate("tickets")}
+            onCreateTicketClick={() => handleNavigate("createTicket")}
           />
         )}
 
@@ -84,7 +110,33 @@ export function App() {
           <ImportExport onBack={() => handleNavigate("records")} />
         )}
 
-        {page === "tickets" && <Tickets />}
+        {page === "tickets" && (
+          <Tickets
+            role={role}
+            currentUserId={1} // Replace with logged-in user's ID when auth is wired
+            onCreateTicketClick={() => handleNavigate("createTicket")}
+            onSelectTicket={handleSelectTicket}
+          />
+        )}
+
+        {page === "createTicket" && (
+          <CreateTicket
+            currentUserId={1} // Replace with logged-in user's ID when auth is wired
+            onTicketCreated={() => handleNavigate("tickets")}
+          />
+        )}
+
+        {page === "resolveTicket" && (
+          <ResolveTicket
+            ticket={selectedTicket}
+            role={role}
+            onBack={() => handleNavigate("tickets")}
+            onResolved={() => {
+              setSelectedTicket(null);
+              handleNavigate("tickets");
+            }}
+          />
+        )}
       </main>
     </div>
   );
