@@ -1,0 +1,33 @@
+.add-device-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.add-device-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.add-device-route svg {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.add-device-empty {
+  color: var(--text-faint);
+}
+
+.add-device-summary .form-section-hint {
+  margin-bottom: 0;
+}
+
+.add-device-banner {
+  padding: 0 20px 16px;
+}

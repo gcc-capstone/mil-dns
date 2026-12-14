@@ -1,0 +1,80 @@
+/* Import & export screen. */
+
+.io-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.io-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.io-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.io-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.io-card.is-dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+label.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.sr-only:focus-visible + label.btn {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.io-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.io-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.io-summary {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.io-result {
+  min-width: 260px;
+}
+
+.io-reasons {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .io-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

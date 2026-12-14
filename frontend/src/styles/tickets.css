@@ -1,0 +1,49 @@
+/* Ticket screens. */
+
+.ticket-title-cell {
+  min-width: 220px;
+  max-width: 420px;
+}
+
+.ticket-title-cell .cell-primary {
+  overflow-wrap: anywhere;
+}
+
+.ticket-main,
+.ticket-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ticket-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.requested-device {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.requested-device-title {
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.requested-device .btn {
+  margin-top: 14px;
+}
+
+.choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}

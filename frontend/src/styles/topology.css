@@ -1,0 +1,271 @@
+/* Topology screen. Colours come from the design system variables. */
+
+.topo-legend {
+  display: flex;
+  gap: 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.topo-suffix {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.topo-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topo-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.topo-layout.has-panel {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.topo-main {
+  min-width: 0;
+}
+
+.topo-panel {
+  position: sticky;
+  top: 16px;
+}
+
+.topo-panel-title {
+  overflow-wrap: anywhere;
+}
+
+.topo-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.topo-scroll {
+  overflow-x: auto;
+  padding: 8px;
+}
+
+.topo-canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.topo-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.topo-edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.topo-edge.edge-path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.topo-edge.edge-behind {
+  stroke: var(--accent);
+  stroke-opacity: 0.45;
+}
+
+.topo-edge.edge-other {
+  stroke-opacity: 0.35;
+}
+
+/* ---------- Nodes ---------- */
+
+.topo-node {
+  --node-status: var(--ok);
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--node-status);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.topo-node:hover {
+  background: var(--surface-3);
+}
+
+.topo-node.is-ticket {
+  --node-status: var(--warn);
+  background: color-mix(in srgb, var(--warn) 9%, var(--surface-2));
+}
+
+.topo-node.is-offline {
+  --node-status: var(--neutral);
+  border-style: dashed;
+  border-left-style: solid;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.topo-node-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.topo-node-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.topo-node-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.topo-node-title,
+.topo-node-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topo-node-host {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.topo-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--node-status);
+}
+
+.topo-node.is-offline .topo-dot {
+  background: transparent;
+  border: 2px solid var(--node-status);
+}
+
+.topo-yours {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.topo-node.is-match {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text-muted);
+}
+
+.topo-node.rel-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  background: var(--accent-soft);
+}
+
+.topo-node.rel-path {
+  border-color: var(--accent);
+}
+
+.topo-node.rel-behind {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-2));
+}
+
+.topo-node.is-dimmed {
+  opacity: 0.38;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topo-node,
+  .topo-edge {
+    transition:
+      opacity 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s,
+      stroke 0.15s;
+  }
+}
+
+/* ---------- Not linked yet ---------- */
+
+.topo-unlinked {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 12px;
+}
+
+.topo-unlinked .topo-node {
+  position: relative;
+  height: 68px;
+}
+
+/* ---------- Details panel ---------- */
+
+.topo-behind-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topo-behind-link {
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.topo-behind-link:hover {
+  background: var(--surface-3);
+}
+
+@media (max-width: 1100px) {
+  .topo-layout.has-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topo-panel {
+    position: static;
+  }
+
+  .topo-legend {
+    margin-left: 0;
+  }
+}
