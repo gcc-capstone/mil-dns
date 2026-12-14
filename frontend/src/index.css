@@ -58,7 +58,8 @@ td {
 }
 
 form {
-    max-width: 600px;
+    width: 100%;
+    max-width: 1200px;
     background-color: #151b23;
     border: 1pc solid #2a3441;
     border-radius: 10px;
@@ -118,6 +119,10 @@ select {
   cursor: pointer;
 }
 
+.topbar-brand:hover {
+  background-color: transparent;
+}
+
 .topbar-logo {
   height: 48px;
   width: auto;
@@ -127,6 +132,7 @@ select {
   font-size: 1.2rem;
   font-weight: 700;
 }
+
 
 .role-switcher {
   display: flex;
