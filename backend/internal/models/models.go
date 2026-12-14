@@ -119,19 +119,19 @@ type DomainName struct {
 	UpstreamDomain *string `json:"upstream_domain,omitempty"`
 }
 
-// DeviceRecord joins Device, DomainName, and assigned engineers for API responses.
+// DeviceRecord joins Device, DomainName, and assigned engineer for API responses.
 type DeviceRecord struct {
 	Device
 	DomainName        string   `json:"domain_name"`
 	UpstreamDomain    *string  `json:"upstream_domain,omitempty"`
-	AssignedEngineer *string `json:"assigned_engineers,omitempty"`
+	AssignedEngineer *string `json:"assigned_engineer,omitempty"`
 }
 
 type Ticket struct {
 	ID             int        `json:"id"`
 	UserID         int        `json:"user_id"`
 	DeviceID       *int       `json:"device_id,omitempty"`
-	AssignedEngineer *string  `json:"assigned_engineers,omitempty"`
+	AssignedEngineer *string  `json:"assigned_engineer,omitempty"`
 	Title          string     `json:"title"`
 	TicketType     TicketType `json:"ticket_type"`
 	Priority       Priority   `json:"priority"`
@@ -152,7 +152,7 @@ type CreateDeviceRequest struct {
 	DeviceType        *DeviceType `json:"device_type,omitempty"`
 	Location          *string     `json:"location,omitempty"`
 	UpstreamDomain    *string     `json:"upstream_domain,omitempty"`
-	AssignedEngineer *string    `json:"assigned_engineers,omitempty"`
+	AssignedEngineer *string    `json:"assigned_engineer,omitempty"`
 }
 
 type CreateTicketRequest struct {
