@@ -6,7 +6,8 @@ type DashboardProps = {
   error: string;
   onAddClick: () => void;
   onImportExportClick: () => void;
-  onTicketsClick: () => void;
+  //onTicketsClick?: () => void;
+  onCreateTicketClick: () => void;
 };
 
 export function Dashboard({
@@ -15,7 +16,7 @@ export function Dashboard({
   error,
   onAddClick,
   onImportExportClick,
-  onTicketsClick,
+  onCreateTicketClick,
 }: DashboardProps) {
   return (
     <>
@@ -24,7 +25,7 @@ export function Dashboard({
 
       <button onClick={onAddClick}>Add Record</button>
       <button onClick={onImportExportClick}>Import / Export</button>
-      <button onClick={onTicketsClick}>Create Ticket</button>
+      <button onClick={onCreateTicketClick}>Create Ticket</button>
 
       {error && (
         <p className="error" role="alert">

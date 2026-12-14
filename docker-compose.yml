@@ -1,0 +1,47 @@
+# Local development stack: `docker compose up --build`
+#   UI       http://localhost:5173  (also serves the API under /api)
+#   API      http://localhost:8080  (direct, e.g. for curl)
+#   Postgres localhost:5432 (fdns / development)
+#
+# schema.sql and seed.sql only run when the database volume is first created.
+# To reset the database: `docker compose down -v`
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: fdns
+      POSTGRES_PASSWORD: development
+      POSTGRES_DB: fdns
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      # -h localhost: only passes once init scripts finish and TCP is open
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "fdns", "-d", "fdns"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://fdns:development@db:5432/fdns
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

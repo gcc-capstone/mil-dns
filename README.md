@@ -2,7 +2,22 @@
 
 A DNS record and ticket manager: React frontend, Go backend, PostgreSQL database.
 
-## Running locally
+## Running with Docker
+
+```bash
+docker compose up --build -d   # start database, backend and frontend
+docker compose logs -f backend # follow backend logs
+docker compose down            # stop (add -v to also wipe the database)
+```
+
+Then open http://localhost:5173. The UI reaches the API through the same port
+(`/api` is proxied to the backend), so only 5173 has to be free in the browser.
+The API is also published directly on http://localhost:8080 and Postgres on
+localhost:5432. The schema and sample data load automatically the
+first time the database volume is created. Re-run with `--build` after code
+changes.
+
+## Running without Docker
 
 1. **Database** — install PostgreSQL and load the schema as described in
    [database/README.md](database/README.md). Optionally load sample data:
