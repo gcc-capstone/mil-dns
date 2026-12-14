@@ -52,7 +52,7 @@ export function Dashboard({
               <td>{record.domain_name}</td>
               <td>{record.ipaddr_v4}</td>
               <td>{record.device_type}</td>
-              <td>{record.assigned_engineers?.join(", ")}</td>
+              <td>{record.assigned_engineer ?? "-"}</td>
               <td>{record.location}</td>
             </tr>
           ))}

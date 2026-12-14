@@ -132,8 +132,8 @@ export function ResolveTicket({
         <dt>Device ID</dt>
         <dd>{ticket.device_id ?? "—"}</dd>
 
-        <dt>Assigned Admin ID</dt>
-        <dd>{ticket.assigned_admin ?? "—"}</dd>
+        <dt>Assigned Engineers</dt>
+        <dd>{ticket.assigned_engineer ?? "—"}</dd>
 
         <dt>Deadline</dt>
         <dd>{formatTimestamp(ticket.deadline)}</dd>

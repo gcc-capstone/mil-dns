@@ -11,7 +11,7 @@ export function AddDevice({ onBack, onDeviceAdded }: AddDeviceProps) {
   const [domainName, setDomainName] = useState("");
   const [ipv4Address, setIpv4Address] = useState("");
   const [deviceType, setDeviceType] = useState<DeviceType>(DEVICE_TYPES[0]);
-  const [assignedEngineers, setAssignedEngineers] = useState("");
+  const [assignedEngineer, setAssignedEngineer] = useState<string>("");
   const [location, setLocation] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -28,10 +28,7 @@ export function AddDevice({ onBack, onDeviceAdded }: AddDeviceProps) {
         ipaddr_v4: ipv4Address.trim(),
         device_type: deviceType,
         location: location.trim() || undefined,
-        assigned_engineers: assignedEngineers
-          .split(",")
-          .map((name) => name.trim())
-          .filter(Boolean),
+        assigned_engineer: assignedEngineer.trim() === "" ? null : assignedEngineer.trim(),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add record");
@@ -101,9 +98,9 @@ export function AddDevice({ onBack, onDeviceAdded }: AddDeviceProps) {
           <label>Assigned Engineers</label>
           <input
             type="text"
-            value={assignedEngineers}
-            placeholder="Existing user names, e.g. Tim, Matt"
-            onChange={(e) => setAssignedEngineers(e.target.value)}
+            value={assignedEngineer}
+            placeholder="Existing user name, e.g. Tim"
+            onChange={(e) => setAssignedEngineer(e.target.value)}
           />
         </div>
 

@@ -24,11 +24,7 @@ const (
 	GradeO8  Grade = "O8"
 	GradeO9  Grade = "O9"
 	GradeO10 Grade = "O10"
-	GradeWO1 Grade = "WO1"
-	GradeWO2 Grade = "WO2"
-	GradeWO3 Grade = "WO3"
-	GradeWO4 Grade = "WO4"
-	GradeWO5 Grade = "WO5"
+	GradeS6 Grade = "S6"
 )
 
 type DeviceStatus string
@@ -100,7 +96,7 @@ type User struct {
 	Grade Grade  `json:"grade"`
 }
 
-type NetworkAdmin struct {
+type NetworkEngineer struct {
 	ID    int    `json:"id"`
 	DODID int64  `json:"dodid"`
 	Name  string `json:"name"`
@@ -128,14 +124,14 @@ type DeviceRecord struct {
 	Device
 	DomainName        string   `json:"domain_name"`
 	UpstreamDomain    *string  `json:"upstream_domain,omitempty"`
-	AssignedEngineers []string `json:"assigned_engineers,omitempty"`
+	AssignedEngineer *string `json:"assigned_engineers,omitempty"`
 }
 
 type Ticket struct {
 	ID             int        `json:"id"`
 	UserID         int        `json:"user_id"`
 	DeviceID       *int       `json:"device_id,omitempty"`
-	AssignedAdmin  *int       `json:"assigned_admin,omitempty"`
+	AssignedEngineer *string  `json:"assigned_engineers,omitempty"`
 	Title          string     `json:"title"`
 	TicketType     TicketType `json:"ticket_type"`
 	Priority       Priority   `json:"priority"`
@@ -156,17 +152,18 @@ type CreateDeviceRequest struct {
 	DeviceType        *DeviceType `json:"device_type,omitempty"`
 	Location          *string     `json:"location,omitempty"`
 	UpstreamDomain    *string     `json:"upstream_domain,omitempty"`
-	AssignedEngineers []string    `json:"assigned_engineers,omitempty"`
+	AssignedEngineer *string    `json:"assigned_engineers,omitempty"`
 }
 
 type CreateTicketRequest struct {
-	TicketType  TicketType `json:"ticket_type"`
-	Priority    Priority   `json:"priority"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	DeviceID    *int       `json:"device_id,omitempty"`
-	UserID      *int       `json:"user_id,omitempty"` // Optional until auth is added
-	AssignedAdmin *int     `json:"assigned_admin,omitempty"`
+	TicketType    TicketType `json:"ticket_type"`
+	Priority      Priority   `json:"priority"`
+	Title         string     `json:"title"`
+	Description   string     `json:"description"`
+	DeviceID      *int       `json:"device_id,omitempty"`
+	AssignedEngineer *string    `json:"assigned_engineer,omitempty"`
+	UserID        *int       `json:"user_id,omitempty"`
+	Deadline      *time.Time `json:"deadline,omitempty"`
 }
 
 type ResolveTicketRequest struct {

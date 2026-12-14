@@ -18,7 +18,7 @@ export type DeviceRecord = {
   device_type: DeviceType | "";
   location?: string;
   upstream_domain?: string;
-  assigned_engineers?: string[];
+  assigned_engineer?: string | null;
 };
 
 // The backend rejects unknown fields, so this must stay in sync with
@@ -29,7 +29,7 @@ export type CreateDeviceRequest = {
   ipaddr_v4: string;
   device_type?: DeviceType;
   location?: string;
-  assigned_engineers?: string[];
+  assigned_engineer?: string | null;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

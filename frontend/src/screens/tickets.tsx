@@ -8,7 +8,7 @@ export interface TicketRecord {
   id: number;
   user_id: number;
   device_id?: number | null;
-  assigned_admin?: number | null;
+  assigned_engineer?: string | null;
   title?: string | null;
   ticket_type?: TicketType | null;
   priority?: TicketPriority | null;
@@ -102,9 +102,15 @@ export function Tickets({
   if (currentUserId !== null) {
     if (role === "Soldier") {
       filtered = tickets.filter((ticket) => ticket.user_id === currentUserId);
-    } else if (activeTab === "assigned") {
-      filtered = tickets.filter((ticket) => ticket.assigned_admin === currentUserId);
-    } else {
+    } 
+    else if (activeTab === "assigned") {
+      filtered = tickets.filter(
+        (ticket) =>
+          Boolean(ticket.assigned_engineer) &&
+          ticket.assigned_engineer === String(currentUserId)
+      );
+    }
+    else {
       filtered = tickets.filter((ticket) => ticket.user_id === currentUserId);
     }
   }
@@ -185,7 +191,7 @@ export function Tickets({
             <th>Priority</th>
             <th>Description</th>
             <th>Created By (User ID)</th>
-            <th>Assigned Admin ID</th>
+            <th>Assigned Engineers</th>
             <th>Device ID</th>
             <th>Deadline</th>
             <th>Created</th>
@@ -224,7 +230,7 @@ export function Tickets({
               <td>{ticket.priority ?? "—"}</td>
               <td>{ticket.description ?? "—"}</td>
               <td>{ticket.user_id}</td>
-              <td>{ticket.assigned_admin ?? "—"}</td>
+              <td>{ticket.assigned_engineer ?? "—"}</td>
               <td>{ticket.device_id ?? "—"}</td>
               <td>{formatTimestamp(ticket.deadline)}</td>
               <td>{formatTimestamp(ticket.time_created)}</td>

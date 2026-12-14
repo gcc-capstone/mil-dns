@@ -31,3 +31,8 @@ JOIN (VALUES
     ('192.168.1.30'::inet, 'Tim')
 ) AS assignments (ip, engineer) ON device.ipaddr_v4 = assignments.ip
 JOIN "user" ON "user".name = assignments.engineer;
+
+INSERT INTO network_engineer (name, dodid, grade) VALUES
+    ('Cole',     2000000001, 'S6'),
+    ('Isaiah',   2000000002, 'S6')
+ON CONFLICT (dodid) DO NOTHING;

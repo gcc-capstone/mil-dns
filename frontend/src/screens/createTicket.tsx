@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type SubmitEvent } from "react";
 type TicketTypeOption = "problem" | "new_device" | "miscellaneous";
 type PriorityOption = "urgent" | "preferred" | "routine";
 
-interface AdminOption {
+interface EngineerOption {
   id: number;
   name: string | null;
   grade: string | null;
@@ -19,7 +19,7 @@ interface DeviceOption {
 
 interface TicketFormState {
   device_id: string;
-  assigned_admin: string;
+  assigned_engineer: string;
   title: string;
   ticket_type: TicketTypeOption;
   priority: PriorityOption;
@@ -36,7 +36,7 @@ interface TicketsProps {
 
 const initialFormState: TicketFormState = {
   device_id: "",
-  assigned_admin: "",
+  assigned_engineer: "",
   title: "",
   ticket_type: "problem",
   priority: "routine",
@@ -53,7 +53,7 @@ export function CreateTicket({
   onTicketCreated,
 }: TicketsProps) {
   const [form, setForm] = useState<TicketFormState>(initialFormState);
-  const [admins, setAdmins] = useState<AdminOption[]>([]);
+  const [engineers, setEngineers] = useState<EngineerOption[]>([]);
   const [devices, setDevices] = useState<DeviceOption[]>([]);
   const [deviceSearch, setDeviceSearch] = useState<string>("");
   const [lookupError, setLookupError] = useState<string>("");
@@ -84,16 +84,16 @@ export function CreateTicket({
 
       try {
         // Endpoint not yet in handlers.go; will populate once added on the backend
-        const adminsRes = await fetch(`${API_BASE_URL}/api/admins`);
-        if (!adminsRes.ok) {
-          throw new Error(`Admins request failed (${adminsRes.status})`);
+        const engineersRes = await fetch(`${API_BASE_URL}/api/engineers`);
+        if (!engineersRes.ok) {
+          throw new Error(`Engineers request failed (${engineersRes.status})`);
         }
-        const adminsData = await adminsRes.json();
-        if (active && Array.isArray(adminsData)) {
-          setAdmins(adminsData);
+        const engineersData = await engineersRes.json();
+        if (active && Array.isArray(engineersData)) {
+          setEngineers(engineersData);
         }
       } catch (err) {
-        errors.push(err instanceof Error ? err.message : "Failed to load admins");
+        errors.push(err instanceof Error ? err.message : "Failed to load engineers");
       }
 
       if (active && errors.length > 0) {
@@ -149,7 +149,7 @@ export function CreateTicket({
       ticket_type: form.ticket_type,
       priority: form.priority,
       description: form.description.trim(),
-      assigned_admin: form.assigned_admin ? Number(form.assigned_admin) : null,
+      assigned_engineer: form.assigned_engineer.trim() || null,
     };
 
     try {
@@ -269,19 +269,22 @@ export function CreateTicket({
         </div>
 
         <div>
-          <label htmlFor="assigned_admin">Assigned Admin ID: </label>
+          <label htmlFor="assigned_engineer">Assigned Engineer: </label>
           <select
-            id="assigned_admin"
-            value={form.assigned_admin}
-            onChange={(e) => handleChange("assigned_admin", e.target.value)}
+            id="assigned_engineer"
+            value={form.assigned_engineer ?? ""}
+            onChange={(e) => handleChange("assigned_engineer", e.target.value)}
           >
-            {admins.map((admin) => (
-              <option key={admin.id} value={String(admin.id)}>
-                {`${admin.id}`}
-                {admin.grade ? `${admin.grade} ` : ""}
-                {admin.name ?? `${admin.name}`}
-              </option>
-            ))}
+            <option value="">Unassigned</option>
+            {engineers
+              .filter((engineer): engineer is EngineerOption & { name: string } =>
+                Boolean(engineer.name && engineer.name.trim() !== "")
+              )
+              .map((engineer) => (
+                <option key={engineer.id} value={engineer.name}>
+                  {engineer.grade ? `${engineer.name} - ${engineer.grade}` : engineer.name}
+                </option>
+              ))}
           </select>
         </div>
 
