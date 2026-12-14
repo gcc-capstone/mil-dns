@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"net/netip"
+	"time"
+)
 
 type Grade string
 
@@ -140,6 +143,12 @@ type Ticket struct {
 	TimeCreated    time.Time  `json:"time_created"`
 	ResolutionNote *string    `json:"resolution_note,omitempty"`
 	TimeResolved   *time.Time `json:"time_resolved,omitempty"`
+}
+
+// DNSRecord is one hostname and the IPv4 address the DNS server resolves it to.
+type DNSRecord struct {
+	Hostname string
+	IPv4     netip.Addr
 }
 
 // --- API Request Payloads ---

@@ -91,3 +91,22 @@ CREATE TABLE domain_name (
     upstream_domain VARCHAR
 );
 
+
+-- The DNS server answers from an in-memory copy of the hostname records. These
+-- triggers tell it, on the fdns_dns_records channel, to reload that copy
+-- whenever a hostname or the address of a device changes.
+CREATE FUNCTION notify_dns_records_changed() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_notify('fdns_dns_records', '');
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER domain_name_notify_dns
+    AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON domain_name
+    FOR EACH STATEMENT EXECUTE FUNCTION notify_dns_records_changed();
+
+CREATE TRIGGER device_notify_dns
+    AFTER UPDATE OF ipaddr_v4 ON device
+    FOR EACH STATEMENT EXECUTE FUNCTION notify_dns_records_changed();
