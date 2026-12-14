@@ -47,6 +47,14 @@ export function TopBar({
           >
             Tickets
           </button>
+
+          <button
+          type="button"
+          className={currentPage === "topology" ? "active" : ""}
+          onClick={() => onNavigate("topology")}
+          >
+            Topology
+            </button>
         </nav>
       </div>
 
