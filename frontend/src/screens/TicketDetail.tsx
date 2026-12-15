@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { isResolved, resolveTicket } from "../api";
 import { useAppData } from "../AppData";
 import { Banner } from "../components/Banner";
-import { PriorityBadge, TicketStateBadge } from "../components/Badges";
+import { PriorityBadge } from "../components/Badges";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
@@ -133,8 +133,7 @@ export function TicketDetail({ ticketId }: { ticketId: number }) {
       <PageHeader
         title={ticket.title}
         back={back}
-        subtitle={`#${ticket.id} · ${ticket.ticket_type ? TICKET_TYPE_LABELS[ticket.ticket_type] : "Ticket"} · opened ${formatDateTime(ticket.time_created)}`}
-        actions={<TicketStateBadge ticket={ticket} />}
+        subtitle={`${resolved ? "Resolved" : "Open"} · #${ticket.id} · ${ticket.ticket_type ? TICKET_TYPE_LABELS[ticket.ticket_type] : "Ticket"} · opened ${formatDateTime(ticket.time_created)}`}
       />
 
       {registered && isS6 && !resolved && (
@@ -146,160 +145,150 @@ export function TicketDetail({ ticketId }: { ticketId: number }) {
 
       <div className="detail-layout">
         <div className="ticket-main">
-          <section className="card">
-            <div className="card-header">
-              <h2 className="card-title">Description</h2>
-            </div>
-            <div className="card-body">
-              {notes ? (
-                <p className="prose">{notes}</p>
-              ) : (
-                <p className="muted">No description was written.</p>
-              )}
+          <section className="ticket-section" aria-labelledby="ticket-description">
+            <h2 className="section-title" id="ticket-description">
+              Description
+            </h2>
+            {notes ? (
+              <p className="prose">{notes}</p>
+            ) : (
+              <p className="muted">No description was written.</p>
+            )}
 
-              {request && (
-                <div className="requested-device">
-                  <h3 className="requested-device-title">Requested device</h3>
-                  {filledRows.length > 0 ? (
-                    <dl className="meta-list">
-                      {filledRows.map(([label, value, mono]) => (
-                        <div className="meta-row" key={label}>
-                          <dt>{label}</dt>
-                          <dd className={mono ? "mono" : undefined}>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <p className="muted">No details were given.</p>
-                  )}
-                  {isS6 && !resolved && (
-                    <Link to={`/devices/new?ticket=${ticket.id}`} className="btn">
-                      Review and add device
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
+            {request && (
+              <div className="requested-device">
+                <h3 className="requested-device-title">Requested device</h3>
+                {filledRows.length > 0 ? (
+                  <dl className="meta-list">
+                    {filledRows.map(([label, value, mono]) => (
+                      <div className="meta-row" key={label}>
+                        <dt>{label}</dt>
+                        <dd className={mono ? "mono" : undefined}>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="muted">No details were given.</p>
+                )}
+                {isS6 && !resolved && (
+                  <Link to={`/devices/new?ticket=${ticket.id}`} className="btn">
+                    Review and add device
+                  </Link>
+                )}
+              </div>
+            )}
           </section>
 
-          <section className="card">
-            <div className="card-header">
-              <h2 className="card-title">Resolution</h2>
-            </div>
+          <section className="ticket-section" aria-labelledby="ticket-resolution">
+            <h2 className="section-title" id="ticket-resolution">
+              Resolution
+            </h2>
             {resolved ? (
-              <div className="card-body">
+              <>
                 <p className="prose">{ticket.resolution_note || "No note was left."}</p>
                 <p className="muted" style={{ marginTop: 12 }}>
                   Resolved {formatDateTime(ticket.time_resolved)}
                 </p>
-              </div>
+              </>
             ) : isS6 ? (
               <form onSubmit={handleResolve} noValidate>
-                <div className="card-body">
-                  <Field
-                    label="Resolution note"
-                    htmlFor="resolution-note"
-                    hint="The Soldier who opened this ticket reads this."
-                    error={noteError}
-                  >
-                    <textarea
-                      id="resolution-note"
-                      className="textarea"
-                      rows={4}
-                      value={note}
-                      placeholder="Replaced the switch port cable and confirmed drone1 answers on its hostname."
-                      aria-invalid={Boolean(noteError)}
-                      aria-describedby={noteError ? "resolution-note-error" : "resolution-note-hint"}
-                      onChange={(event) => setNote(event.target.value)}
-                    />
-                  </Field>
-                  {submitError && (
-                    <div style={{ marginTop: 16 }}>
-                      <Banner tone="error" title="The ticket was not resolved">
-                        {submitError}
-                      </Banner>
-                    </div>
-                  )}
-                </div>
-                <div className="form-actions">
+                <Field
+                  label="What was done"
+                  htmlFor="resolution-note"
+                  hint={`${author?.name ?? "The Soldier who opened this ticket"} reads this.`}
+                  error={noteError}
+                >
+                  <textarea
+                    id="resolution-note"
+                    className="textarea"
+                    rows={4}
+                    value={note}
+                    placeholder="Replaced the switch port cable and confirmed drone1 answers on its hostname."
+                    aria-invalid={Boolean(noteError)}
+                    aria-describedby={noteError ? "resolution-note-error" : "resolution-note-hint"}
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                </Field>
+                {submitError && (
+                  <div style={{ marginTop: 16 }}>
+                    <Banner tone="error" title="The ticket was not resolved">
+                      {submitError}
+                    </Banner>
+                  </div>
+                )}
+                <div className="resolve-actions">
                   <button type="submit" className="btn btn-primary" disabled={saving}>
                     {saving ? "Resolving…" : "Resolve ticket"}
                   </button>
                 </div>
               </form>
             ) : (
-              <div className="card-body">
-                <p className="muted">
-                  S6 has not resolved this yet.
-                  {ticket.assigned_engineer
-                    ? ` It is assigned to ${ticket.assigned_engineer}.`
-                    : " It is not assigned to an engineer yet."}
-                </p>
-              </div>
+              <p className="muted">
+                S6 has not resolved this yet.
+                {ticket.assigned_engineer
+                  ? ` It is assigned to ${ticket.assigned_engineer}.`
+                  : " It is not assigned to an engineer yet."}
+              </p>
             )}
           </section>
         </div>
 
-        <aside className="ticket-aside">
-          <section className="card">
-            <div className="card-header">
-              <h2 className="card-title">Details</h2>
+        <aside className="ticket-aside" aria-labelledby="ticket-details">
+          <h2 className="sr-only" id="ticket-details">
+            Details
+          </h2>
+          <dl className="meta-list">
+            <div className="meta-row">
+              <dt>Priority</dt>
+              <dd>
+                <PriorityBadge priority={ticket.priority} />
+              </dd>
             </div>
-            <div className="card-body">
-              <dl className="meta-list">
-                <div className="meta-row">
-                  <dt>Priority</dt>
-                  <dd>
-                    <PriorityBadge priority={ticket.priority} />
-                  </dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Type</dt>
-                  <dd>{ticket.ticket_type ? TICKET_TYPE_LABELS[ticket.ticket_type] : "—"}</dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Device</dt>
-                  <dd>
-                    {device ? (
-                      <>
-                        <Link to={`/?device=${device.id}`}>{device.device_name}</Link>
-                        <div className="mono cell-sub">{device.domain_name}</div>
-                      </>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Requested by</dt>
-                  <dd>
-                    {author ? (
-                      <>
-                        {author.name}
-                        <div className="cell-sub">{author.grade}</div>
-                      </>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Assigned to</dt>
-                  <dd>{ticket.assigned_engineer ?? <span className="muted">Unassigned</span>}</dd>
-                </div>
-                <div className="meta-row">
-                  <dt>Opened</dt>
-                  <dd>{formatDateTime(ticket.time_created)}</dd>
-                </div>
-                {resolved && (
-                  <div className="meta-row">
-                    <dt>Resolved</dt>
-                    <dd>{formatDateTime(ticket.time_resolved)}</dd>
-                  </div>
+            <div className="meta-row">
+              <dt>Type</dt>
+              <dd>{ticket.ticket_type ? TICKET_TYPE_LABELS[ticket.ticket_type] : "—"}</dd>
+            </div>
+            <div className="meta-row">
+              <dt>Device</dt>
+              <dd>
+                {device ? (
+                  <>
+                    <Link to={`/?device=${device.id}`}>{device.device_name}</Link>
+                    <div className="mono cell-sub">{device.domain_name}</div>
+                  </>
+                ) : (
+                  <span className="muted">—</span>
                 )}
-              </dl>
+              </dd>
             </div>
-          </section>
+            <div className="meta-row">
+              <dt>Requested by</dt>
+              <dd>
+                {author ? (
+                  <>
+                    {author.name}
+                    <div className="cell-sub">{author.grade}</div>
+                  </>
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </dd>
+            </div>
+            <div className="meta-row">
+              <dt>Assigned to</dt>
+              <dd>{ticket.assigned_engineer ?? <span className="muted">Unassigned</span>}</dd>
+            </div>
+            <div className="meta-row">
+              <dt>Opened</dt>
+              <dd>{formatDateTime(ticket.time_created)}</dd>
+            </div>
+            {resolved && (
+              <div className="meta-row">
+                <dt>Resolved</dt>
+                <dd>{formatDateTime(ticket.time_resolved)}</dd>
+              </div>
+            )}
+          </dl>
         </aside>
       </div>
     </div>

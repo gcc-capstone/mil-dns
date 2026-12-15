@@ -9,12 +9,33 @@
   overflow-wrap: anywhere;
 }
 
-.ticket-main,
-.ticket-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+/* Ticket detail: sections divided by rules rather than boxed in cards. */
+.ticket-main {
   min-width: 0;
+}
+
+.ticket-section + .ticket-section {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.ticket-aside {
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.resolve-actions {
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .ticket-aside {
+    padding: 24px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
 }
 
 .ticket-title-row {
@@ -25,21 +46,17 @@
 }
 
 .requested-device {
-  margin-top: 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
+  margin-top: 24px;
 }
 
 .requested-device-title {
   margin-bottom: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 650;
 }
 
 .requested-device .btn {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .choice-stack {

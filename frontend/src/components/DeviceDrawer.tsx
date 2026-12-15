@@ -3,7 +3,7 @@ import { isResolved, type DeviceRecord } from "../api";
 import { useAppData } from "../AppData";
 import { DEVICE_TYPE_LABELS, formatRelative } from "../format";
 import { Link } from "../router";
-import { DeviceTypeIcon, PriorityBadge, StatusBadge } from "./Badges";
+import { PriorityBadge, StatusBadge } from "./Badges";
 import { Icon } from "./Icon";
 
 type DeviceDrawerProps = {
@@ -48,14 +48,11 @@ export function DeviceDrawer({ device, onClose }: DeviceDrawerProps) {
         ref={panel}
       >
         <div className="drawer-header">
-          <div className="cell-with-icon">
-            <DeviceTypeIcon type={device.device_type} />
-            <div>
-              <h2 className="drawer-title" id="drawer-title">
-                {device.device_name}
-              </h2>
-              <div className="cell-sub mono">{device.domain_name}</div>
-            </div>
+          <div>
+            <h2 className="drawer-title" id="drawer-title">
+              {device.device_name}
+            </h2>
+            <div className="cell-sub mono">{device.domain_name}</div>
           </div>
           <button
             type="button"

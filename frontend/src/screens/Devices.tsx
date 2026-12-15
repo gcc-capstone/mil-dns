@@ -2,17 +2,57 @@ import { useMemo, useState } from "react";
 import { DEVICE_TYPES, type DeviceRecord, type DeviceStatus } from "../api";
 import { useAppData } from "../AppData";
 import { Banner } from "../components/Banner";
-import { DeviceTypeIcon, StatusBadge } from "../components/Badges";
+import { StatusBadge } from "../components/Badges";
 import { DeviceDrawer } from "../components/DeviceDrawer";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
-import { DEVICE_STATUS_LABELS, DEVICE_TYPE_LABELS } from "../format";
+import { DEVICE_TYPE_LABELS } from "../format";
 import { Link, navigate, useLocation } from "../router";
 
 type Scope = "all" | "mine";
 
-const STATUSES: DeviceStatus[] = ["online", "online - active ticket", "offline"];
+// Phrases for the summary line under the title, e.g. "3 offline".
+const SUMMARY: { status: DeviceStatus; phrase: string }[] = [
+  { status: "online", phrase: "online" },
+  { status: "online - active ticket", phrase: "with an open ticket" },
+  { status: "offline", phrase: "offline" },
+];
+
+type StatusSummaryProps = {
+  total: number;
+  count: (status: DeviceStatus) => number;
+  active: string;
+  onToggle: (status: DeviceStatus) => void;
+};
+
+/**
+ * "10 devices: 6 online, 1 with an open ticket, 3 offline." Each count is a
+ * button that shows only those devices, and pressing it again shows all.
+ */
+function StatusSummary({ total, count, active, onToggle }: StatusSummaryProps) {
+  const parts = SUMMARY.filter(({ status }) => count(status) > 0 || active === status);
+  return (
+    <span className="status-summary">
+      {total} {total === 1 ? "device" : "devices"}
+      {parts.length > 0 && ": "}
+      {parts.map(({ status, phrase }, index) => (
+        <span key={status}>
+          {index > 0 && ", "}
+          <button
+            type="button"
+            className={`summary-filter summary-${status === "online" ? "ok" : status === "offline" ? "off" : "warn"}`}
+            aria-pressed={active === status}
+            onClick={() => onToggle(status)}
+          >
+            {count(status)} {phrase}
+          </button>
+        </span>
+      ))}
+      .
+    </span>
+  );
+}
 
 function matchesSearch(device: DeviceRecord, query: string): boolean {
   if (!query) return true;
@@ -69,7 +109,18 @@ export function Devices() {
     <div className="page">
       <PageHeader
         title="Devices"
-        subtitle="Every device registered on this network and the hostname that resolves to it."
+        subtitle={
+          devices.loading ? (
+            "Loading devices…"
+          ) : (
+            <StatusSummary
+              total={records.length}
+              count={count}
+              active={statusFilter}
+              onToggle={(status) => setStatusFilter(statusFilter === status ? "" : status)}
+            />
+          )
+        }
         actions={
           <>
             <Link to="/import-export" className="btn">
@@ -104,40 +155,6 @@ export function Devices() {
           {devices.error}
         </Banner>
       )}
-
-      <div className="stat-row">
-        <div className="stat">
-          <div className="stat-label">Registered</div>
-          <div className="stat-value">{devices.loading ? "–" : records.length}</div>
-          <div className="stat-hint">Hostnames in DNS</div>
-        </div>
-        <div className="stat">
-          <div className="stat-label">
-            <span className="badge-dot" style={{ color: "var(--ok)" }} />
-            Online
-          </div>
-          <div className="stat-value">{devices.loading ? "–" : count("online")}</div>
-          <div className="stat-hint">No open tickets</div>
-        </div>
-        <div className="stat">
-          <div className="stat-label">
-            <span className="badge-dot" style={{ color: "var(--warn)" }} />
-            Open ticket
-          </div>
-          <div className="stat-value">
-            {devices.loading ? "–" : count("online - active ticket")}
-          </div>
-          <div className="stat-hint">Online with a problem reported</div>
-        </div>
-        <div className="stat">
-          <div className="stat-label">
-            <span className="badge-dot" style={{ color: "var(--neutral)" }} />
-            Offline
-          </div>
-          <div className="stat-value">{devices.loading ? "–" : count("offline")}</div>
-          <div className="stat-hint">Not reachable right now</div>
-        </div>
-      </div>
 
       <div className="stack">
         <div className="toolbar">
@@ -198,29 +215,10 @@ export function Devices() {
             ))}
           </select>
 
-          <label className="sr-only" htmlFor="device-status-filter">
-            Filter by status
-          </label>
-          <select
-            id="device-status-filter"
-            className="select"
-            style={{ width: "auto" }}
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="">Any status</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {DEVICE_STATUS_LABELS[status]}
-              </option>
-            ))}
-          </select>
-
-          {!devices.loading && (
+          {/* The total is in the summary line; only a filtered count adds anything. */}
+          {!devices.loading && visible.length !== records.length && (
             <span className="toolbar-count">
-              {visible.length === records.length
-                ? `${records.length} devices`
-                : `${visible.length} of ${records.length} devices`}
+              {visible.length} of {records.length} devices
             </span>
           )}
         </div>
@@ -230,9 +228,9 @@ export function Devices() {
             <thead>
               <tr>
                 <th>Device</th>
+                <th>Status</th>
                 <th>Hostname</th>
                 <th>IPv4 address</th>
-                <th>Status</th>
                 <th>Assigned to</th>
                 <th>Location</th>
               </tr>
@@ -241,7 +239,7 @@ export function Devices() {
               {devices.loading &&
                 [0, 1, 2, 3].map((row) => (
                   <tr key={row}>
-                    {[140, 190, 110, 80, 70, 90].map((width, cell) => (
+                    {[140, 80, 190, 110, 70, 90].map((width, cell) => (
                       <td key={cell}>
                         <div className="skeleton" style={{ width }} />
                       </td>
@@ -260,21 +258,16 @@ export function Devices() {
                   }}
                 >
                   <td>
-                    <div className="cell-with-icon">
-                      <DeviceTypeIcon type={device.device_type} />
-                      <div>
-                        <div className="cell-primary nowrap">{device.device_name}</div>
-                        <div className="cell-sub">
-                          {device.device_type ? DEVICE_TYPE_LABELS[device.device_type] : "Unknown type"}
-                        </div>
-                      </div>
+                    <div className="cell-primary nowrap">{device.device_name}</div>
+                    <div className="cell-sub">
+                      {device.device_type ? DEVICE_TYPE_LABELS[device.device_type] : "Unknown type"}
                     </div>
                   </td>
-                  <td className="mono">{device.domain_name || "—"}</td>
-                  <td className="mono">{device.ipaddr_v4}</td>
                   <td>
                     <StatusBadge status={device.status} />
                   </td>
+                  <td className="mono">{device.domain_name || "—"}</td>
+                  <td className="mono">{device.ipaddr_v4}</td>
                   <td>{device.assigned_engineer ?? <span className="muted">Unassigned</span>}</td>
                   <td>{device.location ?? <span className="muted">—</span>}</td>
                 </tr>

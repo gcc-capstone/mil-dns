@@ -1,48 +1,24 @@
-import { isResolved, type DeviceStatus, type DeviceType, type Ticket, type TicketPriority } from "../api";
+import type { DeviceStatus, DeviceType, TicketPriority } from "../api";
 import { DEVICE_STATUS_LABELS, PRIORITY_LABELS } from "../format";
 import { Icon, type IconName } from "./Icon";
 
-// Offline is neutral, not red: devices on a field network come and go, so an
-// offline device is not automatically a problem.
-const STATUS_TONE: Record<DeviceStatus, string> = {
-  online: "badge-ok",
-  offline: "badge-neutral",
-  "online - active ticket": "badge-warn",
-};
-
+// Only the exceptions get a pill: "Online" is the normal state, so it is plain
+// text and the devices that need attention stand out. Offline is neutral, not
+// red: devices on a field network come and go, so an offline device is not
+// automatically a problem.
 export function StatusBadge({ status }: { status: DeviceStatus | "" }) {
-  if (!status) return <span className="badge badge-neutral">Unknown</span>;
-  return (
-    <span className={`badge ${STATUS_TONE[status]}`}>
-      <span className="badge-dot" />
-      {DEVICE_STATUS_LABELS[status]}
-    </span>
-  );
+  if (!status) return <span className="muted">Unknown</span>;
+  if (status === "online") return <span className="status-plain">Online</span>;
+  const tone = status === "offline" ? "badge-neutral" : "badge-warn";
+  return <span className={`badge ${tone}`}>{DEVICE_STATUS_LABELS[status]}</span>;
 }
 
-const PRIORITY_TONE: Record<TicketPriority, string> = {
-  urgent: "badge-danger",
-  preferred: "badge-warn",
-  routine: "badge-neutral",
-};
-
+// Only urgent work gets a pill; the rest is plain text, so an urgent ticket
+// is the loudest thing in the list.
 export function PriorityBadge({ priority }: { priority: TicketPriority | "" }) {
   if (!priority) return <span className="muted">—</span>;
-  return <span className={`badge ${PRIORITY_TONE[priority]}`}>{PRIORITY_LABELS[priority]}</span>;
-}
-
-export function TicketStateBadge({ ticket }: { ticket: Ticket }) {
-  return isResolved(ticket) ? (
-    <span className="badge badge-ok">
-      <Icon name="check" size={13} />
-      Resolved
-    </span>
-  ) : (
-    <span className="badge badge-info">
-      <span className="badge-dot" />
-      Open
-    </span>
-  );
+  if (priority === "urgent") return <span className="badge badge-danger">Urgent</span>;
+  return <span className="muted">{PRIORITY_LABELS[priority]}</span>;
 }
 
 const DEVICE_ICONS: Record<DeviceType, IconName> = {
@@ -52,7 +28,7 @@ const DEVICE_ICONS: Record<DeviceType, IconName> = {
   switch: "switch",
 };
 
-/** The square icon tile shown beside a device name. */
+/** The square icon tile shown beside a device name on the map and the type picker. */
 export function DeviceTypeIcon({ type }: { type: DeviceType | "" }) {
   return (
     <span className="type-icon">

@@ -74,7 +74,6 @@ export function Sidebar() {
       </Link>
 
       <nav aria-label="Main">
-        <div className="nav-heading">Network</div>
         <ul className="nav-list">
           {NAV_ITEMS.map((item) => (
             <li key={item.to}>
