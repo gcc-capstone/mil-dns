@@ -151,6 +151,15 @@ type DNSRecord struct {
 	IPv4     netip.Addr
 }
 
+// PingTarget is a device and the addresses the reachability monitor pings.
+// IPv6 is the zero Addr when the device has none.
+type PingTarget struct {
+	ID   int
+	Name string
+	IPv4 netip.Addr
+	IPv6 netip.Addr
+}
+
 // --- API Request Payloads ---
 
 type CreateDeviceRequest struct {

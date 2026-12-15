@@ -49,6 +49,16 @@ forwarded to 1053 on the host, which takes administrator rights.
    |---|---|
    | `PORT` | `8080` |
    | `DATABASE_URL` | `postgres://fdns:development@localhost:5432/fdns` |
+   | `PING_INTERVAL` | `30s` (`0` turns pinging off) |
+
+   The backend pings every device's IPv4 address (and its IPv6 address, if it
+   has one and IPv4 got no answer) once per `PING_INTERVAL`. A device that
+   answers none of 3 pings is marked `offline`. When it answers again it goes
+   back to `online`, or to `online - active ticket` if it has an open ticket.
+   Sending pings needs an ICMP socket: on Linux the process's group must be
+   in `net.ipv4.ping_group_range`, or it needs root or `CAP_NET_RAW`.
+   `docker-compose.yml` sets the sysctl. Without either, the backend logs
+   that the monitor is off and leaves device statuses as they are.
 
 3. **Frontend** — serves the UI on http://localhost:5173:
 

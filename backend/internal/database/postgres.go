@@ -487,6 +487,69 @@ func (s *PostgresStore) ListenForDNSRecordChanges(ctx context.Context, changed f
 	}
 }
 
+// ---------- Reachability Methods ----------
+
+// PingTargets returns every device with its addresses, for the reachability
+// monitor (internal/monitor).
+func (s *PostgresStore) PingTargets(ctx context.Context) ([]models.PingTarget, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, COALESCE(device_name, ''), host(ipaddr_v4), COALESCE(host(ipaddr_v6), '')
+		FROM device
+		ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.PingTarget, error) {
+		var t models.PingTarget
+		var v4, v6 string
+		if err := row.Scan(&t.ID, &t.Name, &v4, &v6); err != nil {
+			return t, err
+		}
+		var err error
+		if t.IPv4, err = netip.ParseAddr(v4); err != nil {
+			return t, fmt.Errorf("parse IPv4 address of device %d: %w", t.ID, err)
+		}
+		if v6 != "" {
+			if t.IPv6, err = netip.ParseAddr(v6); err != nil {
+				return t, fmt.Errorf("parse IPv6 address of device %d: %w", t.ID, err)
+			}
+		}
+		return t, nil
+	})
+}
+
+// SetReachable records whether a device answered the monitor's ping. An
+// unreachable device becomes 'offline'. A device that comes back becomes
+// 'online - active ticket' if it has an open ticket and 'online' if not, the
+// same statuses CreateTicket and ResolveTicket keep. A device that is
+// already in the right state is left alone, and changed is false.
+func (s *PostgresStore) SetReachable(ctx context.Context, deviceID int, reachable bool) (models.DeviceStatus, bool, error) {
+	var status models.DeviceStatus
+	err := s.pool.QueryRow(ctx, `
+		UPDATE device AS d
+		SET status = CASE
+			WHEN NOT $2 THEN 'offline'::status
+			WHEN EXISTS (
+				SELECT 1 FROM ticket AS t
+				WHERE t.device_id = d.id AND t.time_resolved IS NULL
+			) THEN 'online - active ticket'::status
+			ELSE 'online'::status
+		END
+		WHERE d.id = $1
+		  AND (d.status IS NULL OR (d.status = 'offline') = $2)
+		RETURNING d.status::text`,
+		deviceID, reachable,
+	).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Already in the right state, or the device was deleted meanwhile.
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return status, true, nil
+}
+
 // ---------- Helper Functions ----------
 // mapPgError translates PostgreSQL SQLSTATE error codes (unique and foreign-key violations) into sentinel errors.
 func mapPgError(err error) error {

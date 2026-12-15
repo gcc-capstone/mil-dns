@@ -1,6 +1,8 @@
 // Shared server data and the simulated user. Devices and tickets are loaded
-// once here because most screens need both: the device list shows ticket
-// state, tickets show device names, and the sidebar counts open tickets.
+// here because most screens need both: the device list shows ticket state,
+// tickets show device names, and the sidebar counts open tickets. Devices are
+// also refetched every 30 seconds to show status changes from the backend's
+// ping monitor.
 
 import {
   createContext,
@@ -82,6 +84,8 @@ type AppData = {
 const AppDataContext = createContext<AppData | null>(null);
 
 const PERSONA_STORAGE_KEY = "fdns.persona";
+/** How often the device list is refetched to pick up status changes. */
+const DEVICE_REFRESH_MS = 30_000;
 const NO_DEVICES: DeviceRecord[] = [];
 const NO_TICKETS: Ticket[] = [];
 const NO_PEOPLE: Person[] = [];
@@ -95,6 +99,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const tickets = useResource(getTickets, NO_TICKETS, "Failed to load tickets");
   const users = useResource(getUsers, NO_PEOPLE, "Failed to load users");
   const engineers = useResource(getEngineers, NO_PEOPLE, "Failed to load engineers");
+
+  // The backend pings devices in the background and updates their status, so
+  // refresh the list while the page is open to show those changes.
+  const reloadDevices = devices.reload;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void reloadDevices();
+    }, DEVICE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reloadDevices]);
 
   // The stored choice is "<role>:<id>", e.g. "S6:2".
   const [personaKey, setPersonaKey] = useState<string>(

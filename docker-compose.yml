@@ -31,6 +31,12 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgres://fdns:development@db:5432/fdns
+      # How often every device is pinged to update its online/offline status.
+      # 0 turns pinging off.
+      PING_INTERVAL: ${PING_INTERVAL:-30s}
+    sysctls:
+      # Lets the backend send pings without raw-socket privileges.
+      net.ipv4.ping_group_range: "0 2147483647"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
